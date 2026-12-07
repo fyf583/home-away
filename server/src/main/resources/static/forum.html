@@ -907,16 +907,28 @@
     const enumStr = postCategory.value;
     const content = postContent.value.trim();
     const categoryId = enumToNum[enumStr];
-    if(!title && !content){
-      alert("标题和内容都为空，不保存草稿");
+    if(!title){
+      alert("请填写标题");
+      return;
+    }
+    if(title.length > MAX_TITLE){
+      alert(`标题不能超过${MAX_TITLE}字`);
+      return;
+    }
+    if(content.length > MAX_CONTENT){
+      alert(`内容不能超过${MAX_CONTENT}字`);
       return;
     }
     try{
-      await axios.post("/post/draft",{
+      const res = await axios.post("/post/draft",{
         title: title,
         categoryId: categoryId,
         content: content
       });
+      if(res.data.code !== 200){
+        alert("保存草稿失败：" + (res.data.msg || ""));
+        return;
+      }
       alert("草稿保存成功");
       modalMask.style.display = "none";
     }catch(e){
@@ -988,7 +1000,11 @@
 
           if(confirm("是否直接将该草稿提交发布？")){
             try{
-              await axios.patch(`/post/submit/${item.id}`);
+              const res = await axios.patch(`/post/submit/${item.id}`);
+              if(res.data.code !== 200){
+                alert("草稿提交发布失败：" + (res.data.msg || ""));
+                return;
+              }
               alert("草稿提交发布成功！");
               modalMask.style.display = "none";
               loadPostList(currentCat);
@@ -1141,7 +1157,11 @@
       return;
     }
     try{
-      await axios.delete(`/post/delete/${currentViewPostId}`);
+      const res = await axios.delete(`/post/delete/${currentViewPostId}`);
+      if(res.data.code !== 200){
+        alert("删除帖子失败：" + (res.data.msg || ""));
+        return;
+      }
       alert("删除成功");
       btnBack.click();
     }catch(e){
@@ -1174,12 +1194,16 @@
       return;
     }
     try{
-      await axios.put("/post/edit",{
+      const res = await axios.put("/post/edit",{
         postId: currentViewPostId,
         title: title,
         categoryId: categoryId,
         content: content
       })
+      if(res.data.code !== 200){
+        alert("修改帖子失败：" + (res.data.msg || ""));
+        return;
+      }
       alert("修改成功！");
       editModalMask.style.display = "none";
       await loadPostDetail(currentViewPostId);
@@ -1194,7 +1218,11 @@
     if (!confirm("确定将该帖子转为草稿吗？转为草稿后帖子将从列表移除")) return;
 
     try {
-      await axios.post(`/post/draft/${currentViewPostId}`);
+      const res = await axios.post(`/post/draft/${currentViewPostId}`);
+      if(res.data.code !== 200){
+        alert("操作失败：" + (res.data.msg || ""));
+        return;
+      }
       alert("已转为草稿");
       editModalMask.style.display = "none";
       btnBack.click(); // 自动返回列表页
@@ -1327,11 +1355,15 @@
     }
     const categoryNum = enumToNum[enumStr];
     try{
-      await axios.post("/post/send",{
+      const res = await axios.post("/post/send",{
         title:title,
         categoryId:categoryNum,
         content:content
       })
+      if(res.data.code !== 200){
+        alert("发布失败：" + (res.data.msg || ""));
+        return;
+      }
       alert("发布成功！");
       modalMask.style.display = "none";
       loadPostList(currentCat);

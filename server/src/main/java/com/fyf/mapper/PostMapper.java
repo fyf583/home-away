@@ -23,7 +23,7 @@ public interface PostMapper {
 
     Integer insertPost(Post post);
 
-    @Select("select id,user_id as userId,user_name as userName,title,content,category_id as categoryId,version,create_time as createTime from post where id=#{postId}")
+    @Select("select id,user_id as userId,user_name as userName,title,content,status,category_id as categoryId,like_count as likeCount,version,create_time as createTime from post where id=#{postId}")
     Post getPostById(Long postId);
 
     Integer updatePost(Post post);

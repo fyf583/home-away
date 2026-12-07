@@ -410,7 +410,11 @@ public class PostServiceImpl implements PostService {
     public PostDTO getPostDetail(Long postId) {
         Long userId = BaseContext.getCurrentId();
         Post post = postMapper.getPostById(postId);
-        if(post==null){
+        if (post == null || PostStatusEnum.DELETE.getCode().equals(post.getStatus())) {
+            throw new PostException("该帖子不存在");
+        }
+        if (PostStatusEnum.DRAFT.getCode().equals(post.getStatus())
+                && (userId == null || !userId.equals(post.getUserId()))) {
             throw new PostException("该帖子不存在");
         }
         PostDTO postDTO = new PostDTO();
@@ -528,30 +532,35 @@ public class PostServiceImpl implements PostService {
             throw new LoginException("用户信息异常");
         }
         String userName = user.getNickname();
+        if (userName == null || userName.isBlank()) {
+            userName = user.getUsername();
+        }
+        validatePostForPublish(postDTO.getTitle(), postDTO.getContent());
 
         Post post = new Post();
         BeanUtils.copyProperties(postDTO, post);
+        post.setTitle(postDTO.getTitle().trim());
         post.setUserId(userId);
         post.setUserName(userName);
         post.setStatus(PostStatusEnum.PUBLIC.getCode());
 
         Integer affectedRows = postMapper.insertPost(post);
-        if(affectedRows == 0){
+        if (affectedRows == 0) {
             throw new PostException("添加帖子失败");
         }
         String content = post.getContent();
-        if(content.length()>70){
-            content=content.substring(0,70);
+        if (content.length() > 70) {
+            content = content.substring(0, 70);
         }
-        Map<String,Object> postDoc = Map.of(
-                "id",post.getId(),
-                "userName",post.getUserName(),
-                "title",post.getTitle(),
-                "content",content,
-                "createTime",post.getCreateTime()
-        );
+        Map<String, Object> postDoc = new HashMap<>();
+        postDoc.put("id", post.getId());
+        postDoc.put("userName", post.getUserName());
+        postDoc.put("title", post.getTitle());
+        postDoc.put("content", content);
+        postDoc.put("likeCount", 0L);
+        postDoc.put("createTime", post.getCreateTime());
         try {
-            esPostService.savePostDoc(postDoc,post.getId());
+            esPostService.savePostDoc(postDoc, post.getId());
         } catch (Exception e) {
             log.warn("ES 添加帖子文档失败，postId={}", post.getId(), e);
             // TODO:mq延迟处理
@@ -699,7 +708,7 @@ public class PostServiceImpl implements PostService {
     @Override
     public void editPost(PostEditDTO postEditDTO) {
         Post dbPost = postMapper.getPostById(postEditDTO.getPostId());
-        if(dbPost == null){
+        if(dbPost == null || PostStatusEnum.DELETE.getCode().equals(dbPost.getStatus())){
             throw new PostException("帖子不存在");
         }
         Long loginUserId = BaseContext.getCurrentId();
@@ -749,6 +758,7 @@ public class PostServiceImpl implements PostService {
             throw new PostException("无权限删除帖子");
         }
 
+        boolean wasPublic = PostStatusEnum.PUBLIC.getCode().equals(dbPost.getStatus());
         Post post = new Post();
         post.setId(postId);
         post.setVersion(dbPost.getVersion());
@@ -761,7 +771,9 @@ public class PostServiceImpl implements PostService {
         try {
             stringRedisTemplate.delete("like:post:" + postId);
             stringRedisTemplate.delete("like:count:" + postId);
-            stringRedisTemplate.opsForHash().increment("user:count:" + loginUserId, "postCount", -1);
+            if (wasPublic) {
+                stringRedisTemplate.opsForHash().increment("user:count:" + loginUserId, "postCount", -1);
+            }
         } catch (RedisSystemException | RedisConnectionFailureException e) {
             log.error("删除帖子时清理 Redis 缓存失败", e);
         }
@@ -777,19 +789,30 @@ public class PostServiceImpl implements PostService {
     @Override
     public void draft(PostDTO postDTO) {
         Long userId = BaseContext.getCurrentId();
+        if (userId == null) {
+            throw new LoginException("请先登录");
+        }
         User user = userMapper.selectById(userId);
         if (user == null) {
             throw new LoginException("用户信息异常");
         }
+        validateDraft(postDTO.getTitle(), postDTO.getContent());
         String userName = user.getNickname();
+        if (userName == null || userName.isBlank()) {
+            userName = user.getUsername();
+        }
 
         Post post = new Post();
         BeanUtils.copyProperties(postDTO, post);
+        post.setTitle(postDTO.getTitle().trim());
         post.setUserId(userId);
         post.setUserName(userName);
         post.setStatus(PostStatusEnum.DRAFT.getCode());
 
-        postMapper.insertPost(post);
+        Integer affectedRows = postMapper.insertPost(post);
+        if (affectedRows == 0) {
+            throw new PostException("保存草稿失败");
+        }
     }
 
     @Override
@@ -836,8 +859,15 @@ public class PostServiceImpl implements PostService {
         }
         Long userId = post.getUserId();
         if(!userId.equals(loginUserId)){
-            throw new PostException("发送帖子失败");
+            throw new PostException("无权限提交该帖子");
         }
+        if (PostStatusEnum.DELETE.getCode().equals(post.getStatus())) {
+            throw new PostException("该帖子已删除");
+        }
+        if (!PostStatusEnum.DRAFT.getCode().equals(post.getStatus())) {
+            throw new PostException("只有草稿才能提交");
+        }
+        validatePostForPublish(post.getTitle(), post.getContent());
         post.setStatus(PostStatusEnum.PUBLIC.getCode());
         Integer affectRows = postMapper.updatePost(post);
         if (affectRows == 0) {
@@ -850,14 +880,13 @@ public class PostServiceImpl implements PostService {
             log.warn("更新用户发帖计数失败", e);
         }
 
-        Map<String,Object> postDoc = Map.of(
-                "id",post.getId(),
-                "userName",post.getUserName(),
-                "title",post.getTitle(),
-                "content",post.getContent(),
-                "likeCount",post.getLikeCount()==null?0:post.getLikeCount(),
-                "createTime",post.getCreateTime()
-        );
+        Map<String, Object> postDoc = new HashMap<>();
+        postDoc.put("id", post.getId());
+        postDoc.put("userName", post.getUserName());
+        postDoc.put("title", post.getTitle());
+        postDoc.put("content", post.getContent());
+        postDoc.put("likeCount", post.getLikeCount() == null ? 0L : post.getLikeCount());
+        postDoc.put("createTime", post.getCreateTime());
         try {
             esPostService.savePostDoc(postDoc,post.getId());
         } catch (Exception e) {
@@ -995,6 +1024,33 @@ public class PostServiceImpl implements PostService {
             posts.setHasMore(false);
         }
         return posts;
+    }
+
+    private void validatePostForPublish(String title, String content) {
+        if (title == null || title.trim().isEmpty()) {
+            throw new PostException("标题不能为空");
+        }
+        if (title.trim().length() > 100) {
+            throw new PostException("标题不能超过100字");
+        }
+        if (content == null || content.trim().isEmpty()) {
+            throw new PostException("内容不能为空");
+        }
+        if (content.length() > 2000) {
+            throw new PostException("内容不能超过2000字");
+        }
+    }
+
+    private void validateDraft(String title, String content) {
+        if (title == null || title.trim().isEmpty()) {
+            throw new PostException("标题不能为空");
+        }
+        if (title.trim().length() > 100) {
+            throw new PostException("标题不能超过100字");
+        }
+        if (content != null && content.length() > 2000) {
+            throw new PostException("内容不能超过2000字");
+        }
     }
 
 }
