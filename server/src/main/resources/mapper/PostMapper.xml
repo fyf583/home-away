@@ -1,0 +1,199 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd" >
+<mapper namespace="com.fyf.mapper.PostMapper">
+    <insert id="insertPost" useGeneratedKeys="true" keyProperty="id">
+        insert into post
+        <trim prefix="(" suffix=")" suffixOverrides=",">
+            <if test="userId != null">user_id,</if>
+            <if test="userName != null">user_name,</if>
+            <if test="title != null">title,</if>
+            <if test="content != null">content,</if>
+            <if test="status != null">status,</if>
+            <if test="categoryId != null">category_id,</if>
+            <if test="likeCount != null">like_count,</if>
+            <if test="createTime != null">create_time,</if>
+        </trim>
+        VALUES
+        <trim prefix="(" suffix=")" suffixOverrides=",">
+            <if test="userId != null">#{userId},</if>
+            <if test="userName != null">#{userName},</if>
+            <if test="title != null">#{title},</if>
+            <if test="content != null">#{content},</if>
+            <if test="status != null">#{status},</if>
+            <if test="categoryId != null">#{categoryId},</if>
+            <if test="likeCount != null">#{likeCount},</if>
+            <if test="createTime != null">#{createTime},</if>
+        </trim>
+    </insert>
+    <select id="getPosts" resultType="com.fyf.dto.PostConciseDTO">
+        select id,user_id as userId,user_name as userName,title,content,category_id as categoryId,create_time,like_count as likeCount
+        from post
+        <where>
+            status=#{status}
+            <if test="categoryId != null">
+                and category_id = #{categoryId}
+            </if>
+            <if test="blackAuthorIdSet != null and blackAuthorIdSet.size()>0">
+                AND user_id not in
+                <foreach collection="blackAuthorIdSet" item="id" open="(" separator="," close=")">
+                    #{id}
+                </foreach>
+            </if>
+            <if test="cursorValue != null">
+                AND (
+                ${sortColumn} ${compareSymbolMain} #{cursorValue.mainVal}
+                OR (
+                ${sortColumn} = #{cursorValue.mainVal}
+                AND id ${compareSymbolAux} #{cursorValue.postId}
+                )
+                )
+            </if>
+        </where>
+        order by ${orderSql}
+        limit #{pageSize}
+    </select>
+    <update id="updatePost">
+        update post
+        <set>
+            version=version+1,
+            <if test="title!=null">title=#{title},</if>
+            <if test="content!=null">content=#{content},</if>
+            <if test="status!=null">status=#{status},</if>
+            <if test="categoryId!=null">category_id=#{categoryId},</if>
+        </set>
+        where id=#{id} and version=#{version}
+    </update>
+    <select id="getDrafts" resultType="com.fyf.dto.PostConciseDTO">
+        select id,user_id as userId,user_name as userName,title,content,category_id as categoryId,create_time,like_count as likeCount
+        from post
+        <where>
+            user_id = #{userId}
+            and status = #{status}
+            <if test="cursorTime != null">
+                and (create_time &lt; #{cursorTime} or (create_time=#{cursorTime} and id &lt; #{cursorId}))
+            </if>
+        </where>
+        order by create_time desc,id desc
+        limit #{limit}
+    </select>
+    <update id="setLikeCount">
+        UPDATE post
+        SET like_count = like_count + #{delta}
+        WHERE id = #{postId}
+    </update>
+    <select id="isBlacked" resultType="java.lang.Boolean">
+        SELECT EXISTS(
+            SELECT 1 FROM user_blacklist
+            WHERE user_id = #{userId} AND user_black = #{targetUser} AND status = 1
+        )
+    </select>
+    <insert id="batchInsertLike">
+        INSERT INTO like_post (user_id, post_id,status,create_time)
+        VALUES
+        <foreach collection="list" item="item" separator=",">
+            ( #{item.userId},#{item.postId},1,#{item.createTime})
+        </foreach>
+        on duplicate key update status = 1;
+    </insert>
+    <insert id="batchDeleteLike">
+        insert into like_post(user_id, post_id,status,create_time)
+        VALUES
+        <foreach collection="list" item="item" separator=",">
+            ( #{item.userId},#{item.postId},0,#{item.createTime})
+        </foreach>
+        on duplicate key update status = 0;
+    </insert>
+    <insert id="insertLike">
+        insert into like_post(user_id, post_id,status,create_time)
+        values (#{userId},#{postId},#{status},#{createTime})
+        on duplicate key update status=#{status}
+    </insert>
+    <select id="getUserPosts" resultType="com.fyf.dto.PostConciseDTO">
+        select id,user_id as userId,user_name as userName,title,content,category_id as categoryId,create_time,like_count as likeCount
+        from post
+        <where>
+            status=2
+            <if test="userId!=null">and user_id=#{userId}</if>
+            <if test="cursorValue != null">and create_time &lt; #{cursorValue}</if>
+        </where>
+        order by create_time desc
+        limit #{pageSize}
+    </select>
+    <select id="getLikes" resultType="com.fyf.dto.PostConciseDTO">
+        select p.id,p.user_id as userId,p.user_name as userName,p.title,p.content,p.category_id as categoryId,p.create_time,p.like_count as likeCount
+        from post p
+        inner join like_post lp ON p.id = lp.post_id
+        <where>
+            p.status=2
+            <if test="userId!=null">
+                and lp.user_id = #{userId}
+            </if>
+            <if test="cursorValue != null">
+                and (p.create_time &lt; #{cursorValue} or(p.create_time=#{cursorValue} and p.id &lt; #{cursorId}))
+            </if>
+        </where>
+        order by p.create_time desc,p.id asc
+        limit #{pageSize}
+    </select>
+    <select id="getIsLikeAndLikeCount" resultType="com.fyf.dto.PostConciseDTO">
+        select p.id,COALESCE(lp.id, 0) AS isLike,p.like_count AS likeCount
+        from post p
+        left join like_post lp
+        on p.id = lp.post_id
+        and lp.user_id = #{userId}
+        and lp.status = 1
+        where p.id IN
+        <foreach collection="posts" item="item" open="(" separator="," close=")">
+            #{item.id}
+        </foreach>
+    </select>
+    <select id="getLikeCount" resultType="com.fyf.dto.PostConciseDTO">
+        select p.id,p.like_count AS likeCount
+        from post p
+        where p.id IN
+        <foreach collection="posts" item="item" open="(" separator="," close=")">
+            #{item.id}
+        </foreach>
+    </select>
+    <select id="getIsLikeAndLikeCountPost" resultType="com.fyf.dto.PostDTO">
+        select p.id,COALESCE(lp.is_like, 0) AS isLike,p.like_count AS likeCount
+        from post p
+        left join like_post lp
+        on p.id = lp.post_id
+        and lp.user_id = #{userId}
+        and lp.status = 1
+        where p.id=#{postId}
+    </select>
+    <select id="getLikeCountPost" resultType="com.fyf.dto.PostDTO">
+        select id,like_count as likeCount
+        from post
+        where id=#{postId}
+    </select>
+    <select id="countLikesByPost" resultType="com.fyf.dto.PostDTO">
+        SELECT post_id AS id, COUNT(*) AS likeCount
+        FROM like_post
+        WHERE status = 1
+        GROUP BY post_id
+    </select>
+    <select id="getOtherIsLikeAndLikeCount" resultType="com.fyf.dto.PostConciseDTO">
+        select p.id,COALESCE(lp.is_like, 0) AS isLike,p.like_count AS likeCount
+        from post p
+        left join like_post lp
+        on p.id = lp.post_id
+        and lp.user_id = #{userId}
+        and lp.status = 1
+        where p.id IN
+        <foreach collection="likes" item="item" open="(" separator="," close=")">
+            #{item.id}
+        </foreach>
+    </select>
+    <update id="setLikeCountDirectly">
+        UPDATE post SET like_count = #{count} WHERE id = #{postId}
+    </update>
+    <select id="selectByUserPost" resultType="com.fyf.entity.LikePost">
+        select id,user_id as userId,post_id as postId,status,create_time as createTime
+        from like_post
+        where user_id=#{userId} and post_id=#{postId}
+        limit 1
+    </select>
+</mapper>

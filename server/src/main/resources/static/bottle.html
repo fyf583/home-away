@@ -1,0 +1,726 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>漂流瓶</title>
+  <script src="https://cdn.staticfile.org/axios/1.6.8/axios.min.js"></script>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+      font-family: "Microsoft Yahei", sans-serif;
+    }
+    body {
+      background-color: #f0f4f8;
+      min-height: 100vh;
+      padding:30px;
+    }
+
+    .page-container{
+      display:flex;
+      gap:24px;
+      max-width:1200px;
+      margin:0 auto;
+    }
+
+    .inner-card{
+      flex:1;
+      background:#ffffff;
+      border-radius:14px;
+      box-shadow:0 4px 16px rgba(0,0,0,0.08);
+      padding:40px;
+    }
+
+    .func-sidebar{
+      width:180px;
+      flex-shrink:0;
+      height:fit-content;
+      background:#ffffff;
+      border-radius:12px;
+      box-shadow:0 2px 12px rgba(0,0,0,0.08);
+      padding:20px 16px;
+    }
+    .func-sidebar h4{
+      margin-bottom:16px;
+      color:#2d3436;
+      text-align:center;
+    }
+    .func-btn{
+      width:100%;
+      border:none;
+      background:#f7f9fc;
+      border-radius:8px;
+      padding:11px 10px;
+      margin-bottom:12px;
+      cursor:pointer;
+      transition:0.2s;
+      font-size:14px;
+    }
+    .func-btn:hover{
+      background:#0984e3;
+      color:#fff;
+    }
+
+    .operate-btn-group {
+      display:flex;
+      gap:24px;
+      margin-bottom:30px;
+      flex-wrap:wrap;
+      justify-content:center;
+    }
+    .bottle-btn{
+      width:220px;
+      height:140px;
+      border:none;
+      border-radius:12px;
+      font-size:17px;
+      font-weight:bold;
+      color:#fff;
+      cursor:pointer;
+      transition:0.3s;
+      background-image: url("https://img0.baidu.com/it/u=1241003948,2880401311&fm=253&fmt=auto&app=138&f=JPEG?w=500&h=281");
+      background-size:cover;
+      background-position:center;
+      position:relative;
+    }
+    .bottle-btn::before{
+      content:"";
+      position:absolute;
+      inset:0;
+      background:rgba(0, 100, 180, 0.55);
+      border-radius:12px;
+    }
+    .bottle-btn span{
+      position:relative;
+      z-index:2;
+    }
+    .bottle-btn:hover{
+      transform: translateY(-4px);
+      box-shadow:0 8px 18px rgba(9,132,227,0.35);
+    }
+    .send-area {
+      margin-bottom:24px;
+      padding:24px;
+      background:#f7f9fc;
+      border-radius:10px;
+    }
+    .radio-wrap{
+      margin:14px 0;
+    }
+    textarea {
+      width:100%;
+      min-height:130px;
+      border:1px solid #ced6e0;
+      border-radius:8px;
+      padding:14px;
+      font-size:15px;
+      resize:vertical;
+    }
+    .filter-wrap{
+      margin-bottom:16px;
+      font-size:15px;
+    }
+    .letter-item {
+      border:1px solid #e2e8f0;
+      border-radius:10px;
+      padding:20px;
+      margin-bottom:16px;
+      background:#f8fbff;
+    }
+    .original-letter-block{
+      background:#eef5fc;
+      padding:12px 16px;
+      border-radius:8px;
+      margin-bottom:12px;
+      font-size:14px;
+      color:#444;
+    }
+    .letter-meta {
+      font-size:14px;
+      color:#636e72;
+      margin-bottom:10px;
+    }
+    .letter-content {
+      font-size:15px;
+      line-height:1.7;
+      color:#2d3436;
+      margin-bottom:14px;
+    }
+    .mask {
+      position:fixed;
+      top:0;
+      left:0;
+      width:100%;
+      height:100%;
+      background:rgba(0,0,0,0.45);
+      display:none;
+      align-items:center;
+      justify-content:center;
+      z-index:1000;
+    }
+    .modal {
+      width:540px;
+      background:#fff;
+      border-radius:12px;
+      padding:26px;
+    }
+    .modal h3{
+      margin-bottom:14px;
+      color:#2d3436;
+    }
+    .modal-meta-info{
+      font-size:14px;
+      color:#555;
+      margin-bottom:14px;
+    }
+    .modal-footer {
+      margin-top:18px;
+      display:flex;
+      gap:12px;
+      justify-content:flex-end;
+    }
+    .cancel {
+      background:#b2bec3;
+      color:#fff;
+      border:none;
+      padding:8px 16px;
+      border-radius:6px;
+      cursor:pointer;
+    }
+    .submit-reply {
+      background:#0984e3;
+      color:#fff;
+      border:none;
+      padding:8px 16px;
+      border-radius:6px;
+      cursor:pointer;
+    }
+    .block-title{
+      font-size:18px;
+      font-weight:bold;
+      margin-bottom:14px;
+      color:#2d3436;
+    }
+    .content-box{
+      min-height:240px;
+    }
+    .btn-warn{
+      background:#0984e3;
+      color:white;
+      border:none;
+      padding:7px 14px;
+      border-radius:6px;
+      cursor:pointer;
+    }
+    .btn-warn:disabled{
+      background:#b2bec3;
+      cursor:not-allowed;
+    }
+    .btn-primary{
+      background:#0984e3;
+      color:white;
+      border:none;
+      padding:8px 18px;
+      border-radius:6px;
+      cursor:pointer;
+    }
+    .btn-black{
+      background:#e74c3c;
+      color:#fff;
+      border:none;
+      padding:7px 14px;
+      border-radius:6px;
+      cursor:pointer;
+      margin-left:8px;
+    }
+  </style>
+</head>
+<body>
+
+<div class="page-container">
+  <div class="inner-card">
+    <div class="operate-btn-group">
+      <button class="bottle-btn" id="getLetterBtn"><span>📥 收取信件</span></button>
+      <button class="bottle-btn" id="sendLetterBtn"><span>📤 发送信件</span></button>
+    </div>
+    <div class="send-area" id="sendBox" style="display:none;">
+      <h4>撰写漂流瓶信件</h4>
+      <textarea id="sendContent" placeholder="在这里写下你的信件内容..."></textarea>
+      <div class="radio-wrap">
+        <label>
+          <input type="radio" name="canReply" value="1" checked> 允许别人回复此漂流瓶
+        </label>
+        &nbsp;&nbsp;
+        <label>
+          <input type="radio" name="canReply" value="0"> 禁止别人回复此漂流瓶
+        </label>
+      </div>
+      <button class="btn-primary" onclick="submitSend()">确认发送</button>
+    </div>
+    <div class="content-box" id="contentBox"></div>
+  </div>
+
+  <div class="func-sidebar">
+    <h4>信件查询</h4>
+    <button class="func-btn" onclick="showAllReceive()">📬已收信件</button>
+    <button class="func-btn" onclick="showMyReply()">✉️我的回信</button>
+    <button class="func-btn" onclick="showOtherReply()">📩别人的回信</button>
+  </div>
+</div>
+
+<div class="mask" id="replyMask">
+  <div class="modal">
+    <h3>回复信件</h3>
+    <div class="modal-meta-info">
+      <div>回复对象用户ID：<span id="modalRelatedUser">-</span></div>
+    </div>
+    <textarea id="replyInput" placeholder="写下回复内容"></textarea>
+    <div class="modal-footer">
+      <button class="cancel" onclick="closeModal()">取消</button>
+      <button class="submit-reply" onclick="submitReply()">提交回复</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  axios.interceptors.request.use(function(config){
+    const token = localStorage.getItem("token");
+    if(token){
+      config.headers['token'] = token;
+    }
+    return config;
+  }, err => Promise.reject(err));
+
+  axios.interceptors.response.use(
+          res => res,
+          err => {
+            if(err.response && err.response.status === 401){
+              alert("登录已失效，请重新登录");
+            }
+            return Promise.reject(err);
+          }
+  );
+
+  const baseUrl = "/bottle";
+  let currentReplyLetter = null;
+
+  const getBtn = document.getElementById('getLetterBtn');
+  const sendBtn = document.getElementById('sendLetterBtn');
+  const sendBox = document.getElementById('sendBox');
+  const replyMask = document.getElementById('replyMask');
+  const contentBox = document.getElementById('contentBox');
+
+  function clearContentBox(){
+    contentBox.innerHTML = "";
+  }
+
+  async function blackLetter(letterId){
+    try{
+      await axios.post(`${baseUrl}/black`,{
+        letterBlack: letterId
+      })
+      alert("已拉黑该信件");
+    }catch(err){
+      alert("拉黑失败："+err);
+      console.error(err);
+    }
+  }
+
+  getBtn.addEventListener('click', async ()=>{
+    clearContentBox();
+    try {
+      const res = await axios.get(baseUrl);
+      renderNormalLetters(res.data.data);
+    } catch(err){
+      alert("获取信件失败！"+err);
+      console.error(err);
+    }
+  })
+
+  sendBtn.addEventListener('click',()=>{
+    sendBox.style.display = sendBox.style.display === 'none' ? 'block':'none';
+  })
+
+  async function submitSend(){
+    const article = document.getElementById('sendContent').value.trim();
+    if(!article){
+      alert("信件内容不能为空");
+      return;
+    }
+    const replyOrNot = Number(document.querySelector('input[name="canReply"]:checked').value);
+    try {
+      await axios.post(baseUrl, {
+        article: article,
+        replyOrNot: replyOrNot
+      });
+      alert("发送成功");
+      document.getElementById('sendContent').value = '';
+      sendBox.style.display = 'none';
+    }catch (err){
+      alert("发送失败："+err);
+    }
+  }
+
+  // ---------- 原有渲染函数（保留，用于随机捞瓶等场景） ----------
+  function renderNormalLetters(letters, title=null){
+    contentBox.innerHTML = '';
+    if(title){
+      const titleDom = document.createElement("div");
+      titleDom.className = "block-title";
+      titleDom.innerText = title;
+      contentBox.appendChild(titleDom);
+    }
+    let arr = Array.isArray(letters) ? letters : (letters ? [letters] : []);
+    if(arr.length === 0){
+      contentBox.innerHTML += `<div class="letter-item">暂无信件数据</div>`;
+      return;
+    }
+    arr.forEach(item=>{
+      const div = document.createElement('div');
+      div.className = 'letter-item';
+      const canReply = item.replyOrNot === 1;
+      div.innerHTML = `
+              <div class="letter-meta">发件人userId：${item.userId}｜是否允许回复：${canReply ? "✅允许" : "❌不允许"}</div>
+              <div class="letter-content">${item.article}</div>
+              <div>
+                <button class="btn-warn" ${!canReply ? "disabled" : ""} onclick='openReply(${JSON.stringify(item).replace(/'/g,"&apos;")})'>
+                  ${canReply ? "✍ 回复" : "🚫禁止回复"}
+                </button>
+                <button class="btn-black" onclick="blackLetter(${item.id})">🚫拉黑此信件</button>
+              </div>
+          `;
+      contentBox.appendChild(div);
+    })
+  }
+
+  function renderReplyLetters(title, apiUrl, showFilter = false){
+    contentBox.innerHTML = '';
+    const titleDom = document.createElement("div");
+    titleDom.className = "block-title";
+    titleDom.innerText = title;
+    contentBox.appendChild(titleDom);
+
+    if(showFilter){
+      const filterDiv = document.createElement("div");
+      filterDiv.className = "filter-wrap";
+      filterDiv.innerHTML = `
+        <label><input type="radio" name="replyFilter" value="all" checked> 全部</label>
+        &nbsp;&nbsp;
+        <label><input type="radio" name="replyFilter" value="unread"> 只看未读</label>
+    `;
+      contentBox.appendChild(filterDiv);
+
+      async function loadData(filterStatus){
+        let params = {};
+        if(filterStatus === "unread"){
+          params.status = 1;
+        }
+        try{
+          const res = await axios.get(apiUrl, {params: params});
+          renderReplyList(res.data.data);
+        }catch(err){
+          alert("加载回信失败："+err);
+          console.error(err);
+        }
+      }
+      loadData("all");
+      filterDiv.querySelectorAll('input[name="replyFilter"]').forEach(radio=>{
+        radio.addEventListener('change', e=>{
+          loadData(e.target.value);
+        })
+      })
+    }else{
+      (async ()=>{
+        try{
+          const res = await axios.get(apiUrl);
+          renderReplyList(res.data.data);
+        }catch(err){
+          alert("加载回信失败："+err);
+        }
+      })()
+    }
+  }
+
+  function renderReplyList(letters){
+    contentBox.querySelectorAll(".letter-item").forEach(el=>el.remove());
+    let arr = Array.isArray(letters) ? letters : (letters ? [letters] : []);
+    if(arr.length === 0){
+      contentBox.innerHTML += `<div class="letter-item">暂无回信数据</div>`;
+      return;
+    }
+    arr.forEach(item=>{
+      const div = document.createElement('div');
+      div.className = 'letter-item';
+      div.innerHTML = `
+                      <div class="original-letter-block">
+                          <b>原信件内容：</b>
+                          <div>${item.text || "无原信件内容"}</div>
+                      </div>
+                      <div class="letter-meta">回信发送人userId：${item.userId}</div>
+                      <div class="letter-content">回信内容：${item.article}</div>
+                      <div>
+                        <button class="btn-warn" onclick='openReply(${JSON.stringify(item).replace(/'/g,"&apos;")})'>✍回复</button>
+                        <button class="btn-black" onclick="blackLetter(${item.id})">🚫拉黑此信件</button>
+                      </div>
+                  `;
+      contentBox.appendChild(div);
+    })
+  }
+
+  function openReply(letterObj){
+    if(!letterObj.id){
+      alert("信件id缺失，无法回复！");
+      return;
+    }
+    if(letterObj.replyOrNot !==1){
+      alert("该信件作者不允许被回复！");
+      return;
+    }
+    currentReplyLetter = letterObj;
+    document.getElementById('modalRelatedUser').innerText = letterObj.userId;
+    document.getElementById('replyInput').value = '';
+    replyMask.style.display = 'flex';
+  }
+
+  function closeModal(){
+    replyMask.style.display = 'none';
+    currentReplyLetter = null;
+  }
+
+  async function submitReply(){
+    if(!currentReplyLetter){
+      alert("未选中要回复的信件");
+      return;
+    }
+    const replyContent = document.getElementById('replyInput').value.trim();
+    if(!replyContent){
+      alert("回复内容不能为空");
+      return;
+    }
+    try{
+      await axios.post(`${baseUrl}/reply`,{
+        relatedId: currentReplyLetter.id,
+        article: replyContent
+      })
+      alert("回复提交成功");
+      closeModal();
+    }catch(err){
+      alert("回复失败："+err);
+      console.error(err);
+    }
+  }
+
+  replyMask.addEventListener('click',(e)=>{
+    if(e.target === replyMask) closeModal();
+  })
+
+  // =============== 新增：游标分页与滑动加载 ===============
+  // 分页状态
+  const pageStates = {
+    receive: { pageSize: 20, cursorValue: null, cursorId: null, hasMore: true, loading: false },
+    myReply: { pageSize: 20, cursorValue: null, cursorId: null, hasMore: true, loading: false },
+    otherReply: { pageSize: 20, cursorValue: null, cursorId: null, hasMore: true, loading: false }
+  };
+
+  let currentView = null; // 'receive' | 'myReply' | 'otherReply'
+
+  function resetPageState(view) {
+    const state = pageStates[view];
+    state.cursorValue = null;
+    state.cursorId = null;
+    state.hasMore = true;
+    state.loading = false;
+  }
+
+  // 创建单个普通信件 item DOM
+  function createNormalLetterItem(item) {
+    const div = document.createElement('div');
+    div.className = 'letter-item';
+    const canReply = item.replyOrNot === 1;
+    div.innerHTML = `
+      <div class="letter-meta">发件人userId：${item.userId}｜是否允许回复：${canReply ? "✅允许" : "❌不允许"}</div>
+      <div class="letter-content">${item.article}</div>
+      <div>
+        <button class="btn-warn" ${!canReply ? "disabled" : ""} onclick='openReply(${JSON.stringify(item).replace(/'/g,"&apos;")})'>
+          ${canReply ? "✍ 回复" : "🚫禁止回复"}
+        </button>
+        <button class="btn-black" onclick="blackLetter(${item.id})">🚫拉黑此信件</button>
+      </div>
+    `;
+    return div;
+  }
+
+  // 创建单个回信 item DOM（带原信件块）
+  function createReplyLetterItem(item) {
+    const div = document.createElement('div');
+    div.className = 'letter-item';
+    div.innerHTML = `
+      <div class="original-letter-block">
+        <b>原信件内容：</b>
+        <div>${item.text || "无原信件内容"}</div>
+      </div>
+      <div class="letter-meta">回信发送人userId：${item.userId}</div>
+      <div class="letter-content">回信内容：${item.article}</div>
+      <div>
+        <button class="btn-warn" onclick='openReply(${JSON.stringify(item).replace(/'/g,"&apos;")})'>✍回复</button>
+        <button class="btn-black" onclick="blackLetter(${item.id})">🚫拉黑此信件</button>
+      </div>
+    `;
+    return div;
+  }
+
+  // 通用加载更多函数
+  async function loadMore(view) {
+    const state = pageStates[view];
+    if (!state.hasMore || state.loading) return;
+    state.loading = true;
+
+    let apiUrl, params;
+    switch (view) {
+      case 'receive':
+        apiUrl = `${baseUrl}/getAll`;
+        break;
+      case 'myReply':
+        apiUrl = `${baseUrl}/myReplys`;
+        break;
+      case 'otherReply':
+        apiUrl = `${baseUrl}/getReplys`;
+        break;
+    }
+    params = { pageSize: state.pageSize };
+    if (state.cursorValue != null) params.cursorValue = state.cursorValue;
+    if (state.cursorId != null) params.cursorId = state.cursorId;
+
+    // 其他回复的筛选参数
+    if (view === 'otherReply' && window._replyFilterStatus === 'unread') {
+      params.status = 1;
+    }
+
+    try {
+      const res = await axios.get(apiUrl, { params });
+      const data = res.data.data;
+      const list = data.list || [];
+      state.hasMore = data.hasMore;
+      state.cursorValue = data.nextCursor;
+      state.cursorId = data.nextCursorId;
+
+      // 追加到 contentBox
+      list.forEach(item => {
+        let element;
+        if (view === 'receive') {
+          element = createNormalLetterItem(item);
+        } else {
+          element = createReplyLetterItem(item);
+        }
+        contentBox.appendChild(element);
+      });
+    } catch (err) {
+      console.error(`加载更多失败 (${view}):`, err);
+      alert("加载更多失败，请检查网络");
+    } finally {
+      state.loading = false;
+    }
+  }
+
+  // ---------- 重写三个展示函数 ----------
+  async function showAllReceive() {
+    clearContentBox();
+    resetPageState('receive');
+    currentView = 'receive';
+
+    // 标题
+    const titleDom = document.createElement("div");
+    titleDom.className = "block-title";
+    titleDom.innerText = "📬已收取的信件";
+    contentBox.appendChild(titleDom);
+
+    // 加载第一页
+    await loadMore('receive');
+  }
+
+  function showMyReply() {
+    clearContentBox();
+    resetPageState('myReply');
+    currentView = 'myReply';
+
+    const titleDom = document.createElement("div");
+    titleDom.className = "block-title";
+    titleDom.innerText = "✉️我发给别人的回信";
+    contentBox.appendChild(titleDom);
+
+    loadMore('myReply');
+  }
+
+  function showOtherReply() {
+    clearContentBox();
+    resetPageState('otherReply');
+    currentView = 'otherReply';
+
+    // 标题
+    const titleDom = document.createElement("div");
+    titleDom.className = "block-title";
+    titleDom.innerText = "📩别人回复我的回信";
+    contentBox.appendChild(titleDom);
+
+    // 筛选器
+    const filterDiv = document.createElement("div");
+    filterDiv.className = "filter-wrap";
+    filterDiv.innerHTML = `
+      <label><input type="radio" name="replyFilter" value="all" checked> 全部</label>
+      &nbsp;&nbsp;
+      <label><input type="radio" name="replyFilter" value="unread"> 只看未读</label>
+    `;
+    contentBox.appendChild(filterDiv);
+
+    // 筛选切换处理
+    function handleFilterChange(e) {
+      const val = e.target.value;
+      window._replyFilterStatus = val;
+
+      // 重置当前视图
+      clearContentBox();
+      // 重新添加标题和筛选器（保持结构一致）
+      const newTitle = document.createElement("div");
+      newTitle.className = "block-title";
+      newTitle.innerText = "📩别人回复我的回信";
+      contentBox.appendChild(newTitle);
+      const newFilter = filterDiv.cloneNode(true);
+      contentBox.appendChild(newFilter);
+      // 重新绑定事件
+      newFilter.querySelectorAll('input[name="replyFilter"]').forEach(r => {
+        r.addEventListener('change', handleFilterChange);
+      });
+      // 恢复选中状态
+      newFilter.querySelector(`input[value="${val}"]`).checked = true;
+
+      resetPageState('otherReply');
+      loadMore('otherReply');
+    }
+
+    filterDiv.querySelectorAll('input[name="replyFilter"]').forEach(radio => {
+      radio.addEventListener('change', handleFilterChange);
+    });
+
+    // 初始化筛选状态
+    window._replyFilterStatus = 'all';
+
+    // 加载第一页
+    loadMore('otherReply');
+  }
+
+  // ---------- 滚动监听 ----------
+  window.addEventListener('scroll', () => {
+    if (!currentView) return;
+    const scrollHeight = document.documentElement.scrollHeight;
+    const scrollTop = window.scrollY || document.documentElement.scrollTop;
+    const clientHeight = document.documentElement.clientHeight;
+    // 距离底部 150px 时触发加载更多
+    if (scrollTop + clientHeight >= scrollHeight - 200) {
+      loadMore(currentView);
+    }
+  });
+</script>
+</body>
+</html>

@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>系统登录</title>
+    <script src="https://cdn.bootcdn.net/ajax/libs/axios/1.6.8/axios.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: "Microsoft Yahei";
+        }
+        body {
+            background: linear-gradient(135deg, #74b9ff 0%, #0984e3 100%);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .login-card {
+            width: 420px;
+            background: #fff;
+            border-radius: 14px;
+            padding: 36px 30px;
+            box-shadow: 0 8px 30px rgba(0,0,0,0.2);
+        }
+        .title {
+            text-align: center;
+            font-size: 26px;
+            color: #0984e3;
+            margin-bottom: 28px;
+            font-weight: bold;
+        }
+        .item {
+            margin-bottom: 18px;
+        }
+        .item label {
+            display: block;
+            margin-bottom: 6px;
+            color: #333;
+        }
+        .item input {
+            width: 100%;
+            padding: 10px 12px;
+            border: 1px solid #ccd6e0;
+            border-radius: 6px;
+            font-size: 15px;
+        }
+        .captcha-row {
+            display: flex;
+            gap:10px;
+        }
+        .captcha-row input {
+            flex:1;
+        }
+        .captcha-box {
+            width:140px;
+            height:42px;
+            line-height:42px;
+            text-align:center;
+            background:#eef4fc;
+            border-radius:6px;
+            cursor:pointer;
+            color:#0984e3;
+            font-weight:bold;
+            user-select:none;
+        }
+        .btn-login {
+            width:100%;
+            padding:12px;
+            background:#0984e3;
+            color:#fff;
+            border:none;
+            border-radius:6px;
+            font-size:17px;
+            cursor:pointer;
+            margin-top:8px;
+        }
+        .btn-login:hover {
+            background:#066cb8;
+        }
+    </style>
+</head>
+<body>
+<div class="login-card">
+    <div class="title">系统登录</div>
+
+    <div class="item">
+        <label>账号</label>
+        <input type="text" id="username" placeholder="请输入账号">
+    </div>
+
+    <div class="item">
+        <label>密码</label>
+        <input type="password" id="password" placeholder="请输入密码">
+    </div>
+
+    <div class="item">
+        <label>验证码</label>
+        <div class="captcha-row">
+            <input type="text" id="captcha" placeholder="填写4位验证码">
+            <div class="captcha-box" id="captchaDom" title="点击刷新验证码">加载中</div>
+        </div>
+    </div>
+
+    <button class="btn-login" onclick="submitLogin()">立即登录</button>
+    <!-- 注册跳转按钮，改为调用js方法清除token -->
+    <div style="text-align:center;margin-top:16px;">
+        <span style="color:#666;">没有账号？</span>
+        <a href="javascript:goRegister()" style="color:#0984e3;text-decoration:none;font-weight:bold;">去注册</a>
+    </div>
+</div>
+
+<script>
+    // 全局存储验证码唯一标识
+    let currentCaptchaKey = "";
+
+    window.onload = function() {
+        getCaptcha();
+        document.getElementById("captchaDom").addEventListener("click",getCaptcha);
+    }
+
+    // 【新增】跳转注册页前清除过期token
+    function goRegister(){
+        localStorage.removeItem("token");
+        localStorage.removeItem("userId");
+        location.href = "register.html";
+    }
+
+    // 获取验证码接口 GET /auth/captcha
+    async function getCaptcha(){
+        try{
+            const res = await axios.get("/auth/captcha");
+            // 对接你后端返回结构 code/msg/data
+            if(res.data.code === 200){
+                currentCaptchaKey = res.data.data.captchaKey;
+                document.getElementById("captchaDom").innerText = res.data.data.captcha;
+            }else{
+                alert("验证码获取失败："+res.data.msg);
+            }
+        }catch (e){
+            alert("请求验证码异常，请检查后端服务");
+            console.error(e);
+        }
+    }
+
+    // 提交登录 POST /auth/login
+    async function submitLogin(){
+        const username = document.getElementById("username").value.trim();
+        const password = document.getElementById("password").value.trim();
+        const captcha = document.getElementById("captcha").value.trim();
+
+        // 基础非空校验
+        if(!username) return alert("请填写账号");
+        if(!password) return alert("请填写密码");
+        if(!captcha) return alert("请填写验证码");
+        if(!currentCaptchaKey) return alert("验证码未加载，请刷新");
+
+        try{
+            const loginRes = await axios.post("/auth/login",{
+                username: username,
+                password: password,
+                captcha: captcha,
+                captchaKey: currentCaptchaKey,
+                rememberMe: "yes",
+                clientType: 1
+            });
+            const result = loginRes.data;
+            if(result.code === 200){
+                // 后端token在data内，按你实际字段取值
+                const token = result.data.token;
+                const userId = result.data.userId;
+                localStorage.setItem("token",token);
+                localStorage.setItem("userId", userId);
+                // 跳转漂流瓶主页
+                location.href = "/index.html";
+            }else{
+                alert("登录失败："+result.msg);
+                // 登录失败自动刷新验证码
+                getCaptcha();
+            }
+        }catch (err){
+            alert("接口请求出错，查看控制台详情");
+            console.error(err);
+            getCaptcha();
+        }
+    }
+</script>
+</body>
+</html>

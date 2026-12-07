@@ -1,0 +1,1675 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>论坛板块</title>
+  <script src="https://cdn.bootcdn.net/ajax/libs/axios/1.6.8/axios.min.js"></script>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+      font-family: "Microsoft Yahei", sans-serif;
+    }
+    body {
+      background-color: #f0f4f8;
+      padding: 24px;
+    }
+    .container {
+      max-width: 1300px;
+      margin: 0 auto;
+    }
+    .header-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+      gap: 12px;
+    }
+    .category-wrap {
+      display: flex;
+      gap: 8px;
+      flex-wrap: nowrap;
+      flex-shrink: 1;
+      overflow: hidden;
+    }
+    .category-item {
+      padding: 6px 14px;
+      background: #ffffff;
+      border-radius: 22px;
+      cursor: pointer;
+      border: 1px solid #d8dee6;
+      transition: 0.22s;
+      font-size: 13px;
+      flex-shrink: 1;
+      white-space: nowrap;
+    }
+    .category-item.active {
+      background: #0984e3;
+      color: #fff;
+      border-color: #0984e3;
+    }
+    .category-item:hover {
+      background: #e8f2fc;
+    }
+    .category-item.active:hover {
+      background: #0984e3;
+    }
+    .draft-box-btn {
+      width: 32px;
+      height: 32px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #ffffff;
+      border-radius: 50%;
+      border: 1px solid #d8dee6;
+      color: #444;
+      cursor: pointer;
+      font-size: 16px;
+      flex-shrink: 0;
+    }
+    .draft-box-btn:hover {
+      background: #f5f7fa;
+    }
+    .sort-control-wrap {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      flex-shrink: 0;
+    }
+    .sort-select {
+      padding: 7px 12px;
+      border-radius: 18px;
+      border: 1px solid #d8dee6;
+      outline: none;
+    }
+    .sequence-btn {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      border: 1px solid #d8dee6;
+      background: #fff;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 16px;
+    }
+    .post-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 22px;
+    }
+    @media (max-width: 1100px) {
+      .post-grid {
+        grid-template-columns: repeat(3, 1fr);
+      }
+    }
+    @media (max-width: 768px) {
+      .post-grid {
+        grid-template-columns: repeat(2, 1fr);
+      }
+    }
+    .post-card {
+      background: #ffffff;
+      border-radius: 12px;
+      padding: 18px;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.07);
+      max-height: 340px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      cursor: pointer;
+      transition: transform 0.25s ease, box-shadow 0.25s ease;
+    }
+    .post-card:hover {
+      transform: translateY(-6px) scale(1.02);
+      box-shadow: 0 8px 18px rgba(0, 0, 0, 0.12);
+    }
+    .post-title {
+      font-size: 16px;
+      font-weight: bold;
+      margin-bottom: 8px;
+      color: #2c3e50;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+    .post-content {
+      color: #444;
+      line-height: 1.55;
+      margin-bottom: 12px;
+      font-size: 14px;
+      flex-grow: 1;
+      display: -webkit-box;
+      -webkit-line-clamp: 4;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+    .post-card-footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-shrink: 0;
+    }
+    .post-info {
+      font-size: 12px;
+      color: #888;
+      display: flex;
+      width: calc(100% - 45px);
+    }
+    .post-info-name {
+      width: 50%;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .post-info-time {
+      width: 50%;
+      text-align: right;
+      white-space: nowrap;
+    }
+    .post-like-info {
+      font-size: 16px;
+    }
+    .heart-red {
+      color: #e74c3c;
+    }
+    .heart-gray {
+      color: #999;
+    }
+    .empty-tip {
+      grid-column: 1 / -1;
+      text-align: center;
+      padding: 80px 0;
+      color: #999;
+    }
+    .post-detail-page {
+      display: none;
+      width: 100%;
+      background: #f0f4f8;
+      padding: 10px 0;
+    }
+    .detail-inner {
+      background: #fff;
+      border-radius: 14px;
+      padding: 30px;
+      max-width: 800px;
+      margin: 0 auto;
+    }
+    .detail-title-wrap {
+      margin-bottom: 14px;
+    }
+    .detail-title {
+      font-size: 24px;
+      font-weight: bold;
+      word-break: break-all;
+      white-space: normal;
+      margin-bottom: 8px;
+    }
+    .detail-meta {
+      font-size: 12px;
+      color: #aaa;
+      display: flex;
+    }
+    .detail-meta-name {
+      width: 50%;
+    }
+    .detail-meta-time {
+      width: 50%;
+      text-align: right;
+    }
+    .detail-article {
+      font-size: 16px;
+      line-height: 1.9;
+      color: #333;
+      white-space: pre-wrap;
+      word-break: break-all;
+      overflow-x: hidden;
+      margin-bottom: 30px;
+    }
+    .comment-block-title {
+      font-size: 18px;
+      font-weight: bold;
+      margin-bottom: 16px;
+      padding-top: 20px;
+      border-top: 1px solid #eee;
+    }
+    .comment-item {
+      padding: 14px 0;
+      border-bottom: 1px solid #f1f1f1;
+    }
+    .comment-user {
+      font-size: 14px;
+      color: #0984e3;
+      margin-bottom: 6px;
+    }
+    .comment-time {
+      font-size: 12px;
+      color: #999;
+      margin-left: 12px;
+    }
+    .comment-text {
+      font-size: 14px;
+      color: #333;
+      word-break: break-all;
+    }
+    .comment-empty {
+      color: #999;
+      font-size: 14px;
+      padding: 10px 0;
+    }
+    .comment-load-more {
+      text-align: center;
+      padding: 14px 0;
+      color: #0984e3;
+      cursor: pointer;
+    }
+    .comment-loading {
+      text-align: center;
+      padding: 14px 0;
+      color: #777;
+    }
+    .fixed-btn-group {
+      position: fixed;
+      bottom: 30px;
+      right: 30px;
+      z-index: 999;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .circle-btn {
+      width: 52px;
+      height: 52px;
+      border-radius: 50%;
+      border: none;
+      cursor: pointer;
+      font-size: 14px;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18);
+      transition: all 0.22s ease;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+    }
+    .btn-publish {
+      background: #0984e3;
+      color: #ffffff;
+      font-size: 22px;
+    }
+    .btn-publish:hover {
+      background: #0772c5;
+    }
+    .btn-black {
+      background: rgba(220, 53, 69, 0.45);
+      color: #ffffff;
+    }
+    .btn-black:hover {
+      background: rgba(220, 53, 69, 1);
+    }
+    .btn-reply {
+      background: rgba(9, 132, 227, 0.45);
+      color: #ffffff;
+    }
+    .btn-reply:hover {
+      background: rgba(9, 132, 227, 1);
+    }
+    .btn-back {
+      background: rgba(80, 80, 80, 0.45);
+      color: #ffffff;
+    }
+    .btn-back:hover {
+      background: rgba(80, 80, 80, 1);
+    }
+    .btn-like-float {
+      background: #fff;
+      color: #333;
+    }
+    .btn-edit-float {
+      background: rgba(39, 174, 96, 0.45);
+      color: #fff;
+      font-size: 15px;
+    }
+    .btn-edit-float:hover {
+      background: #27ae60;
+    }
+    .btn-delete-float {
+      background: rgba(231, 76, 60, 0.45);
+      color: #fff;
+      font-size: 14px;
+    }
+    .btn-delete-float:hover {
+      background: #e74c3c;
+    }
+    .like-heart.liked-heart {
+      color: #e74c3c;
+    }
+    .comment-mask {
+      position: fixed;
+      left: 0;
+      top: 0;
+      width: 100%;
+      height: 100%;
+      background: rgba(0, 0, 0, 0.45);
+      z-index: 1002;
+      display: none;
+      align-items: center;
+      justify-content: center;
+    }
+    .comment-box {
+      width: 540px;
+      background: #fff;
+      border-radius: 12px;
+      padding: 24px;
+    }
+    .comment-box textarea {
+      width: 100%;
+      height: 140px;
+      padding: 12px;
+      border: 1px solid #ccc;
+      border-radius: 8px;
+      resize: none;
+      font-size: 15px;
+      margin-bottom: 6px;
+    }
+    .comment-word-tip {
+      font-size: 12px;
+      color: #888;
+      margin-bottom: 16px;
+    }
+    .comment-btn-row {
+      display: flex;
+      gap: 12px;
+      justify-content: flex-end;
+    }
+    .comment-cancel {
+      padding: 8px 18px;
+      border: 1px solid #bbb;
+      background: #fff;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+    .comment-submit {
+      padding: 8px 18px;
+      background: #0984e3;
+      color: #fff;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+    .modal-mask {
+      position: fixed;
+      left: 0;
+      top: 0;
+      width: 100%;
+      height: 100%;
+      background: rgba(0, 0, 0, 0.45);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 1001;
+    }
+    .modal-box {
+      width: 520px;
+      background: #fff;
+      border-radius: 12px;
+      padding: 24px;
+      position: relative;
+    }
+    .modal-title {
+      font-size: 18px;
+      font-weight: bold;
+      margin-bottom: 18px;
+    }
+    .form-item {
+      margin-bottom: 16px;
+    }
+    .form-item label {
+      display: block;
+      margin-bottom: 6px;
+      font-size: 14px;
+    }
+    .form-item input,
+    .form-item select {
+      width: 100%;
+      padding: 10px;
+      border: 1px solid #ccc;
+      border-radius: 6px;
+      font-size: 14px;
+    }
+    .form-item textarea {
+      width: 100%;
+      height: 160px;
+      padding: 10px;
+      border: 1px solid #ccc;
+      border-radius: 6px;
+      resize: none;
+      font-size: 14px;
+    }
+    .word-tip {
+      font-size: 12px;
+      color: #888;
+      margin-top: 4px;
+    }
+    .modal-btn-group {
+      display: flex;
+      gap: 12px;
+      justify-content: flex-end;
+    }
+    .btn-save-draft {
+      position: absolute;
+      top: 14px;
+      right: 14px;
+      width: 34px;
+      height: 34px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #ffffff;
+      border: 1px solid #d8dee6;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 18px;
+      color: #444;
+    }
+    .btn-save-draft:hover {
+      background: #f5f7fa;
+    }
+    .modal-cancel {
+      padding: 9px 18px;
+      border: 1px solid #bbb;
+      background: #fff;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+    .modal-submit {
+      padding: 9px 18px;
+      background: #0984e3;
+      color: #fff;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+    .draft-mask {
+      position: fixed;
+      left: 0;
+      top: 0;
+      width: 100%;
+      height: 100%;
+      background: rgba(0, 0, 0, 0.45);
+      z-index: 1003;
+      display: none;
+      align-items: center;
+      justify-content: center;
+    }
+    .draft-box {
+      width: 620px;
+      max-height: 80vh;
+      background: #fff;
+      border-radius: 12px;
+      padding: 24px;
+      overflow-y: auto;
+    }
+    .draft-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 16px;
+    }
+    .draft-title {
+      font-size: 18px;
+      font-weight: bold;
+    }
+    .draft-close {
+      cursor: pointer;
+      font-size: 20px;
+      color: #666;
+    }
+    .draft-item {
+      border: 1px solid #eee;
+      border-radius: 8px;
+      padding: 14px;
+      margin-bottom: 12px;
+      cursor: pointer;
+    }
+    .draft-item:hover {
+      background: #f7f9fc;
+    }
+    .draft-item-title {
+      font-weight: bold;
+      font-size: 15px;
+      margin-bottom: 6px;
+    }
+    .draft-item-content {
+      font-size: 13px;
+      color: #666;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+    .draft-item-time {
+      font-size: 12px;
+      color: #999;
+      margin-top: 8px;
+    }
+    .draft-empty {
+      text-align: center;
+      padding: 40px 0;
+      color: #999;
+    }
+    .draft-load-more {
+      text-align: center;
+      padding: 12px;
+      color: #0984e3;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+<div class="container">
+  <div class="header-bar" id="headerBar">
+    <div class="category-wrap">
+      <div class="category-item active" data-val="">全部</div>
+      <div class="category-item" data-val="CREATE">脑洞创作</div>
+      <div class="category-item" data-val="CHAT">日常闲聊</div>
+      <div class="category-item" data-val="HELP">求助</div>
+      <div class="category-item" data-val="LIFE">生活碎片</div>
+      <div class="category-item" data-val="GAME">游戏</div>
+      <div class="category-item" data-val="COSPLAY">角色扮演</div>
+      <div class="category-item" data-val="OTHER">其它</div>
+      <div class="draft-box-btn" id="openDraftBtn">📂</div>
+    </div>
+    <div class="sort-control-wrap">
+      <select class="sort-select" id="sortSelect">
+        <option value="1">最新发布</option>
+        <option value="2">最多点赞</option>
+      </select>
+      <button class="sequence-btn" id="sequenceBtn">↓</button>
+      <input type="text" id="searchInput" placeholder="搜索帖子..."
+             style="padding:6px 12px;border-radius:18px;border:1px solid #d8dee6;outline:none;font-size:13px;width:150px;">
+      <button id="searchBtn"
+              style="padding:6px 14px;border-radius:18px;border:1px solid #0984e3;background:#0984e3;color:#fff;cursor:pointer;font-size:13px;">🔍</button>
+
+    </div>
+  </div>
+
+  <div id="postList" class="post-grid"></div>
+
+  <div class="post-detail-page" id="detailPage">
+    <div class="detail-inner">
+      <div class="detail-title-wrap">
+        <div class="detail-title" id="detailTitle"></div>
+        <div class="detail-meta" id="detailMeta">
+          <span class="detail-meta-name"></span>
+          <span class="detail-meta-time"></span>
+        </div>
+      </div>
+      <div class="detail-article" id="detailArticle"></div>
+      <div class="comment-block-title">全部评论</div>
+      <div id="commentWrap"></div>
+    </div>
+  </div>
+</div>
+
+<div class="fixed-btn-group" id="fixedBtnGroup">
+  <button class="circle-btn btn-publish" id="openModalBtn">📝</button>
+  <button class="circle-btn btn-like-float" id="btnFloatLike" style="display:none;">
+    <span class="like-heart">🤍</span>
+    <span class="like-num">0</span>
+  </button>
+  <button class="circle-btn btn-edit-float" id="btnFloatEdit" style="display:none;">修改</button>
+  <button class="circle-btn btn-delete-float" id="btnFloatDelete" style="display:none;">删除</button>
+  <button class="circle-btn btn-black" id="btnBlack" style="display:none;">拉黑</button>
+  <button class="circle-btn btn-reply" id="btnReply" style="display:none;">回复</button>
+  <button class="circle-btn btn-back" id="btnBack" style="display:none;">返回</button>
+</div>
+
+<!-- 评论弹窗 -->
+<div class="comment-mask" id="commentMask">
+  <div class="comment-box">
+    <h4 style="margin-bottom:12px">写下你的评论</h4>
+    <textarea id="commentInput" placeholder="请输入评论内容..."></textarea>
+    <div class="comment-word-tip" id="commentWordTip">0 / 1000</div>
+    <div class="comment-btn-row">
+      <button class="comment-cancel" id="closeCommentBtn">取消</button>
+      <button class="comment-submit" id="submitCommentBtn">提交评论</button>
+    </div>
+  </div>
+</div>
+
+<!-- 编辑帖子弹窗 -->
+<div class="modal-mask" id="editModalMask">
+  <div class="modal-box">
+    <div class="modal-title">编辑帖子</div>
+    <!-- 存草稿按钮：和发布页位置完全一致，右上角绝对定位 -->
+    <button class="btn-save-draft" id="editSaveDraftBtn">💾</button>
+
+    <div class="form-item">
+      <label>帖子标题（最多100字）</label>
+      <input type="text" id="editPostTitle" placeholder="请输入标题">
+      <div class="word-tip" id="editTitleWordTip">0 / 100</div>
+    </div>
+    <div class="form-item">
+      <label>帖子分类</label>
+      <select id="editPostCategory">
+        <option value="1" selected>脑洞创作</option>
+        <option value="2">日常闲聊</option>
+        <option value="3">求助</option>
+        <option value="4">生活碎片</option>
+        <option value="5">游戏</option>
+        <option value="6">角色扮演</option>
+        <option value="7">其它</option>
+      </select>
+    </div>
+    <div class="form-item">
+      <label>帖子内容（最多2000字）</label>
+      <textarea id="editPostContent" placeholder="写下你的内容..."></textarea>
+      <div class="word-tip" id="editContentWordTip">0 / 2000</div>
+    </div>
+    <div class="modal-btn-group">
+      <button class="modal-cancel" id="closeEditModalBtn">取消</button>
+      <button class="modal-submit" id="submitEditPostBtn">保存修改</button>
+    </div>
+  </div>
+</div>
+
+
+<!-- 发帖弹窗 -->
+<div class="modal-mask" id="modalMask">
+  <div class="modal-box">
+    <div class="modal-title">发布新帖子</div>
+    <button class="btn-save-draft" id="saveDraftBtn">💾</button>
+    <div class="form-item">
+      <label>帖子标题（最多100字）</label>
+      <input type="text" id="postTitle" placeholder="请输入标题">
+      <div class="word-tip" id="titleWordTip">0 / 100</div>
+    </div>
+    <div class="form-item">
+      <label>帖子分类</label>
+      <select id="postCategory">
+        <option value="CREATE" selected>脑洞创作</option>
+        <option value="CHAT">日常闲聊</option>
+        <option value="HELP">求助</option>
+        <option value="LIFE">生活碎片</option>
+        <option value="GAME">游戏</option>
+        <option value="COSPLAY">角色扮演</option>
+        <option value="OTHER">其它</option>
+      </select>
+    </div>
+    <div class="form-item">
+      <label>帖子内容（最多2000字）</label>
+      <textarea id="postContent" placeholder="写下你的内容..."></textarea>
+      <div class="word-tip" id="contentWordTip">0 / 2000</div>
+    </div>
+    <div class="modal-btn-group">
+      <button class="modal-cancel" id="closeModalBtn">取消</button>
+      <button class="modal-submit" id="submitPostBtn">提交发布</button>
+    </div>
+  </div>
+</div>
+
+<!-- 草稿箱弹窗 -->
+<div class="draft-mask" id="draftMask">
+  <div class="draft-box">
+    <div class="draft-header">
+      <div class="draft-title">我的草稿</div>
+      <div class="draft-close" id="closeDraftBtn">✕</div>
+    </div>
+    <div id="draftListWrap"></div>
+  </div>
+</div>
+
+<script>
+  // 请求拦截器，每次请求读取localStorage的token
+  axios.interceptors.request.use(function(config){
+    const token = localStorage.getItem("token");
+    if(token){
+      config.headers['token'] = token;
+    }
+    return config;
+  }, err => Promise.reject(err));
+
+  axios.interceptors.response.use(
+          res => res,
+          err => {
+            if(err.response && err.response.status === 401){
+              alert("登录已失效，请重新登录");
+            }
+            return Promise.reject(err);
+          }
+  );
+
+  const enumToNum = {
+    "CREATE":1,
+    "CHAT":2,
+    "HELP":3,
+    "LIFE":4,
+    "GAME":5,
+    "COSPLAY":6,
+    "OTHER":7
+  };
+
+  const numToEnum = {
+    1:"CREATE",
+    2:"CHAT",
+    3:"HELP",
+    4:"LIFE",
+    5:"GAME",
+    6:"COSPLAY",
+    7:"OTHER"
+  };
+
+  const postListDom = document.getElementById('postList');
+  const categoryItems = document.querySelectorAll('.category-item');
+  let currentCat = "";
+  let currentViewPostId = null;
+  let currentPostAuthorUserId = null;
+
+  let currentSortId = 1;    // 1最新发布，2最多点赞
+  let currentSequence = 0;  // 0倒序↓，1正序↑
+
+  let searchKeyword = ""; // ES搜索关键词
+
+  // =========帖子游标分页状态========
+  let nextCursor = null;
+  let hasMore = true;
+  let loading = false;
+  const PAGE_SIZE = 12;
+  // 新增游标 ID 变量（配合后端双游标分页）
+  let nextCursorId = null;
+  let commentCursorId = 0;
+  let draftCursorId = 0;
+
+  // =========评论游标分页状态========
+  let commentCursor = null;
+  let commentHasMore = true;
+  let commentLoading = false;
+  const COMMENT_PAGE_SIZE = 10;
+
+  // 草稿游标分页状态
+  let draftCursor = null;
+  let draftHasMore = true;
+  let draftLoading = false;
+  const DRAFT_PAGE_SIZE = 10;
+
+  const sortSelect = document.getElementById('sortSelect');
+  const sequenceBtn = document.getElementById('sequenceBtn');
+
+  const headerBar = document.getElementById("headerBar");
+  const detailPage = document.getElementById("detailPage");
+  const btnBack = document.getElementById("btnBack");
+  const btnReply = document.getElementById("btnReply");
+  const btnBlack = document.getElementById("btnBlack");
+  const btnFloatLike = document.getElementById("btnFloatLike");
+  const btnFloatEdit = document.getElementById("btnFloatEdit");
+  const btnFloatDelete = document.getElementById("btnFloatDelete");
+  const likeHeart = btnFloatLike.querySelector('.like-heart');
+  const likeNum = btnFloatLike.querySelector('.like-num');
+  const openModalBtn = document.getElementById("openModalBtn");
+
+  const detailTitle = document.getElementById("detailTitle");
+  const detailMeta = document.getElementById("detailMeta");
+  const detailMetaName = detailMeta.querySelector(".detail-meta-name");
+  const detailMetaTime = detailMeta.querySelector(".detail-meta-time");
+  const detailArticle = document.getElementById("detailArticle");
+  const commentWrap = document.getElementById("commentWrap");
+
+  const commentMask = document.getElementById("commentMask");
+  const commentInput = document.getElementById("commentInput");
+  const closeCommentBtn = document.getElementById("closeCommentBtn");
+  const submitCommentBtn = document.getElementById("submitCommentBtn");
+  const commentWordTip = document.getElementById("commentWordTip");
+
+  const modalMask = document.getElementById("modalMask");
+  const closeModalBtn = document.getElementById("closeModalBtn");
+  const submitPostBtn = document.getElementById("submitPostBtn");
+  const postTitle = document.getElementById("postTitle");
+  const postCategory = document.getElementById("postCategory");
+  const postContent = document.getElementById("postContent");
+  const titleWordTip = document.getElementById("titleWordTip");
+  const contentWordTip = document.getElementById("contentWordTip");
+
+  //编辑弹窗dom
+  const editModalMask = document.getElementById("editModalMask");
+  const closeEditModalBtn = document.getElementById("closeEditModalBtn");
+  const submitEditPostBtn = document.getElementById("submitEditPostBtn");
+  const editSaveDraftBtn = document.getElementById("editSaveDraftBtn");
+  const editPostTitle = document.getElementById("editPostTitle");
+  const editPostCategory = document.getElementById("editPostCategory");
+  const editPostContent = document.getElementById("editPostContent");
+  const editTitleWordTip = document.getElementById("editTitleWordTip");
+  const editContentWordTip = document.getElementById("editContentWordTip");
+
+  //草稿相关dom
+  const openDraftBtn = document.getElementById("openDraftBtn");
+  const saveDraftBtn = document.getElementById("saveDraftBtn");
+  const draftMask = document.getElementById("draftMask");
+  const closeDraftBtn = document.getElementById("closeDraftBtn");
+  const draftListWrap = document.getElementById("draftListWrap");
+
+  const MAX_TITLE = 100;
+  const MAX_CONTENT = 2000;
+  const MAX_COMMENT = 1000;
+
+
+  postTitle.addEventListener('input', function () {
+    let val = this.value;
+    if(val.length > MAX_TITLE){
+      val = val.substring(0, MAX_TITLE);
+      this.value = val;
+    }
+    titleWordTip.innerText = `${val.length} / ${MAX_TITLE}`;
+  })
+
+  postContent.addEventListener('input', function () {
+    let val = this.value;
+    if(val.length > MAX_CONTENT){
+      val = val.substring(0, MAX_CONTENT);
+      this.value = val;
+    }
+    contentWordTip.innerText = `${val.length} / ${MAX_CONTENT}`;
+  })
+
+  commentInput.addEventListener('input',function(){
+    let val = this.value;
+    if(val.length > MAX_COMMENT){
+      val = val.substring(0,MAX_COMMENT);
+      this.value = val;
+    }
+    commentWordTip.innerText = `${val.length} / ${MAX_COMMENT}`;
+  })
+
+  editPostTitle.addEventListener('input', function () {
+    let val = this.value;
+    if(val.length > MAX_TITLE){
+      val = val.substring(0, MAX_TITLE);
+      this.value = val;
+    }
+    editTitleWordTip.innerText = `${val.length} / ${MAX_TITLE}`;
+  })
+  editPostContent.addEventListener('input', function () {
+    let val = this.value;
+    if(val.length > MAX_CONTENT){
+      val = val.substring(0, MAX_CONTENT);
+      this.value = val;
+    }
+    editContentWordTip.innerText = `${val.length} / ${MAX_CONTENT}`;
+  })
+
+  // =========保存草稿接口对接=========
+  saveDraftBtn.addEventListener("click",async ()=>{
+    const title = postTitle.value.trim();
+    const enumStr = postCategory.value;
+    const content = postContent.value.trim();
+    const categoryId = enumToNum[enumStr];
+    if(!title && !content){
+      alert("标题和内容都为空，不保存草稿");
+      return;
+    }
+    try{
+      await axios.post("/post/draft",{
+        title: title,
+        categoryId: categoryId,
+        content: content
+      });
+      alert("草稿保存成功");
+      modalMask.style.display = "none";
+    }catch(e){
+      console.error("保存草稿失败",e.response?.data);
+      alert("保存草稿失败");
+    }
+  })
+
+  // =========打开草稿箱弹窗=========
+  openDraftBtn.addEventListener("click",async ()=>{
+    draftMask.style.display = "flex";
+    draftCursor = null;
+    draftCursorId = 0;
+    draftHasMore = true;
+    draftListWrap.innerHTML = "";
+    await loadDraftList(false);
+  })
+  closeDraftBtn.addEventListener("click",()=>{
+    draftMask.style.display = "none";
+  })
+
+  // =========加载草稿列表=========
+  async function loadDraftList(isAppend){
+    if(draftLoading) return;
+    draftLoading = true;
+    if(!isAppend){
+      draftListWrap.innerHTML = "";
+    }
+    const params = {
+      pageSize: DRAFT_PAGE_SIZE
+    };
+    if(draftCursor){
+      params.cursorValue = draftCursor;
+    }
+    if(draftCursorId){
+      params.cursorId = draftCursorId;
+    }
+    try{
+      const res = await axios.get("/post/myDraft", {params});
+      const pageVo = res.data.data;
+      const list = pageVo.list || [];
+      draftCursor = pageVo.nextCursor;
+      draftCursorId = pageVo.nextCursorId;
+      draftHasMore = pageVo.hasMore;
+
+      if(!isAppend && list.length ===0){
+        draftListWrap.innerHTML = `<div class="draft-empty">暂无草稿</div>`;
+        draftLoading = false;
+        return;
+      }
+
+      list.forEach(item=>{
+        const div = document.createElement("div");
+        div.className = "draft-item";
+        const t = formatTimeStr(item.createTime);
+        div.innerHTML = `
+            <div class="draft-item-title">${item.title||"无标题"}</div>
+            <div class="draft-item-content">${item.content||""}</div>
+            <div class="draft-item-time">${t}</div>
+        `;
+        div.onclick = async ()=>{
+          draftMask.style.display = "none";
+          modalMask.style.display = "flex";
+          postTitle.value = item.title || "";
+          postCategory.value = numToEnum[item.categoryId] || "CREATE";
+          postContent.value = item.content || "";
+          titleWordTip.innerText = `${(item.title||"").length} / ${MAX_TITLE}`;
+          contentWordTip.innerText = `${(item.content||"").length} / ${MAX_CONTENT}`;
+
+          if(confirm("是否直接将该草稿提交发布？")){
+            try{
+              await axios.patch(`/post/submit/${item.id}`);
+              alert("草稿提交发布成功！");
+              modalMask.style.display = "none";
+              loadPostList(currentCat);
+            }catch(err){
+              console.error("草稿提交发布失败",err);
+              alert("草稿提交发布失败");
+            }
+          }
+        };
+        draftListWrap.appendChild(div);
+      })
+
+      if(draftHasMore){
+        const moreDiv = document.createElement("div");
+        moreDiv.className = "draft-load-more";
+        moreDiv.innerText = "加载更多草稿";
+        moreDiv.onclick = ()=> loadDraftList(true);
+        draftListWrap.appendChild(moreDiv);
+      }
+
+    }catch(e){
+      console.error("加载草稿列表失败",e.response?.data);
+      draftListWrap.innerHTML = `<div class="draft-empty">加载草稿失败</div>`;
+    }finally {
+      draftLoading = false;
+    }
+  }
+
+  sortSelect.addEventListener('change',()=>{
+    currentSortId = Number(sortSelect.value);
+    loadPostList(currentCat);
+  })
+
+  sequenceBtn.addEventListener('click',()=>{
+    if(currentSequence === 0){
+      currentSequence = 1;
+      sequenceBtn.innerText = "↑";
+    }else{
+      currentSequence = 0;
+      sequenceBtn.innerText = "↓";
+    }
+    loadPostList(currentCat);
+  })
+
+  function formatTimeStr(timeStr){
+    if(!timeStr) return "";
+    return timeStr.replace('T',' ').substring(0,16);
+  }
+
+  function renderCommentList(commentVOList, isAppend = false){
+    if(!isAppend){
+      commentWrap.innerHTML = "";
+    }
+    if(!commentVOList || commentVOList.length === 0){
+      if(!isAppend){
+        commentWrap.innerHTML = `<div class="comment-empty">还没有评论，快来抢沙发吧~</div>`;
+      }
+      return;
+    }
+    // ★ 获取当前页面 URL，用于 from 参数，方便返回
+    const currentUrl = encodeURIComponent(window.location.href);
+    commentVOList.forEach(c=>{
+      const div = document.createElement("div");
+      div.className = "comment-item";
+      const t = formatTimeStr(c.createTime);
+      // ★ 把用户名改成可点击的链接
+      div.innerHTML = `
+      <div class="comment-user">
+        <a href="/my.html?userId=${c.userId}&from=${currentUrl}"
+           style="color:#0984e3;text-decoration:none;cursor:pointer;">
+          ${c.userName || "匿名用户"}
+        </a>
+        <span class="comment-time">${t}</span>
+      </div>
+      <div class="comment-text">${c.content}</div>
+    `
+      commentWrap.appendChild(div);
+    })
+  }
+
+  async function loadCommentList(isAppend = false){
+    if(commentLoading) return;
+    if(!commentHasMore) return;
+    commentLoading = true;
+    const params = {
+      postId: currentViewPostId,
+      pageSize: COMMENT_PAGE_SIZE
+    };
+    if(commentCursor){
+      params.cursorValue = commentCursor;
+    }
+    if(commentCursorId){
+      params.cursorId = commentCursorId;
+    }
+    try{
+      const res = await axios.get("/post/comment", {params});
+      const pageVo = res.data.data;
+      const list = pageVo.list || [];
+      commentCursor = pageVo.nextCursor;
+      commentCursorId = pageVo.nextCursorId;
+      commentHasMore = pageVo.hasMore;
+      renderCommentList(list, isAppend);
+    }catch(err){
+      console.error("加载评论失败",err);
+      if(!isAppend){
+        commentWrap.innerHTML = `<div class="comment-empty">评论加载失败</div>`;
+      }
+    }finally{
+      commentLoading = false;
+    }
+  }
+
+  btnBack.addEventListener("click", () => {
+    // 如果当前是通过 pushState 进入的详情（即 state 存在且 view === 'detail'），则使用 history.back()
+    if (history.state && history.state.view === 'detail') {
+      history.back();
+      return;
+    }
+    const urlParams = new URLSearchParams(window.location.search);
+    const returnTo = urlParams.get('returnTo');
+    if (returnTo) {
+      location.href = decodeURIComponent(returnTo);
+      return;
+    }
+    const fromUrl = urlParams.get('from');
+    if (fromUrl) {
+      location.href = decodeURIComponent(fromUrl);
+      return;
+    }
+    // 兜底：直接显隐重置
+    showListAndReload();
+  });
+
+  btnReply.addEventListener("click",()=>{
+    commentInput.value = "";
+    commentWordTip.innerText = `0 / ${MAX_COMMENT}`;
+    commentMask.style.display = "flex";
+  })
+
+  btnFloatEdit.addEventListener("click",()=>{
+    editModalMask.style.display = "flex";
+  })
+  closeEditModalBtn.addEventListener("click",()=>{
+    editModalMask.style.display = "none";
+  })
+
+  btnFloatDelete.addEventListener("click",async ()=>{
+    if(!currentViewPostId) return;
+    if(!confirm("确定要删除该帖子吗？删除后不可恢复！")){
+      return;
+    }
+    try{
+      await axios.delete(`/post/delete/${currentViewPostId}`);
+      alert("删除成功");
+      btnBack.click();
+    }catch(e){
+      console.error("删除帖子失败",e.response?.data);
+      alert("删除帖子失败");
+    }
+  })
+
+  submitEditPostBtn.addEventListener("click",async ()=>{
+    const title = editPostTitle.value.trim();
+    let categoryId = Number(editPostCategory.value);
+    if(!categoryId || categoryId <1){
+      categoryId =1;
+    }
+    const content = editPostContent.value.trim();
+    if(!title){
+      alert("请填写标题");
+      return;
+    }
+    if(title.length > MAX_TITLE){
+      alert(`标题不能超过${MAX_TITLE}字`);
+      return;
+    }
+    if(!content){
+      alert("请填写帖子内容");
+      return;
+    }
+    if(content.length > MAX_CONTENT){
+      alert(`内容不能超过${MAX_CONTENT}字`);
+      return;
+    }
+    try{
+      await axios.put("/post/edit",{
+        postId: currentViewPostId,
+        title: title,
+        categoryId: categoryId,
+        content: content
+      })
+      alert("修改成功！");
+      editModalMask.style.display = "none";
+      await loadPostDetail(currentViewPostId);
+    }catch(e){
+      console.error("编辑帖子失败",e.response?.data);
+      alert("修改帖子失败");
+    }
+  })
+
+  editSaveDraftBtn.addEventListener("click", async () => {
+    if (!currentViewPostId) return;
+    if (!confirm("确定将该帖子转为草稿吗？转为草稿后帖子将从列表移除")) return;
+
+    try {
+      await axios.post(`/post/draft/${currentViewPostId}`);
+      alert("已转为草稿");
+      editModalMask.style.display = "none";
+      btnBack.click(); // 自动返回列表页
+    } catch (e) {
+      console.error("转草稿失败", e.response?.data);
+      alert("操作失败");
+    }
+  });
+
+
+  btnFloatLike.addEventListener("click", async ()=>{
+    if(!currentViewPostId) return;
+    const isNowLiked = likeHeart.classList.contains("liked-heart");
+    const newLikeStatus = !isNowLiked;
+    let currentCount = Number(likeNum.textContent || 0);
+    if(newLikeStatus){
+      likeHeart.textContent = "❤️";
+      likeHeart.classList.add("liked-heart");
+      likeNum.textContent = currentCount + 1;
+    }else{
+      likeHeart.textContent = "🤍";
+      likeHeart.classList.remove("liked-heart");
+      likeNum.textContent = currentCount - 1;
+    }
+    try{
+      await axios.patch("/post/like",{
+        postId: currentViewPostId,
+        liked: newLikeStatus
+      })
+      await loadPostDetail(currentViewPostId);
+    }catch(err){
+      alert("点赞操作失败，状态回滚");
+      if(isNowLiked){
+        likeHeart.textContent = "❤️";
+        likeHeart.classList.add("liked-heart");
+        likeNum.textContent = currentCount;
+      }else{
+        likeHeart.textContent = "🤍";
+        likeHeart.classList.remove("liked-heart");
+        likeNum.textContent = currentCount;
+      }
+    }
+  })
+
+  btnBlack.addEventListener("click",async ()=>{
+    if(!currentPostAuthorUserId){
+      alert("未获取作者ID");
+      return;
+    }
+    if(!confirm("确定要拉黑该作者吗？拉黑后不会再看到该用户帖子")){
+      return;
+    }
+    try{
+      await axios.post("/post/black",{
+        userBlack: currentPostAuthorUserId
+      })
+      alert("拉黑作者成功！");
+      btnBack.click();
+    }catch(err){
+      console.error("拉黑作者失败",err);
+      alert("拉黑操作失败");
+    }
+  })
+
+  closeCommentBtn.addEventListener("click",()=>{
+    commentMask.style.display = "none";
+  })
+
+  submitCommentBtn.addEventListener("click",async ()=>{
+    const content = commentInput.value.trim();
+    if(!content){
+      alert("评论内容不能为空");
+      return;
+    }
+    if(content.length > MAX_COMMENT){
+      alert(`评论不能超过${MAX_COMMENT}字`);
+      return;
+    }
+    if(!currentViewPostId){
+      alert("未获取帖子ID");
+      return;
+    }
+    try{
+      await axios.post("/post/comment",{
+        postId: currentViewPostId,
+        content: content
+      })
+      alert("评论提交成功！");
+      commentMask.style.display = "none";
+      commentCursor = null;
+      commentCursorId = 0;
+      commentHasMore = true;
+      await loadCommentList(false);
+    }catch(e){
+      console.error("评论提交错误：",e.response?.data);
+      alert("评论提交失败");
+    }
+  })
+
+  openModalBtn.addEventListener("click",()=>{
+    modalMask.style.display = "flex";
+    postTitle.value = "";
+    postContent.value = "";
+    titleWordTip.innerText = `0 / ${MAX_TITLE}`;
+    contentWordTip.innerText = `0 / ${MAX_CONTENT}`;
+  })
+  closeModalBtn.addEventListener("click",()=>{
+    modalMask.style.display = "none";
+  })
+
+  submitPostBtn.addEventListener("click",async ()=>{
+    const title = postTitle.value.trim();
+    const enumStr = postCategory.value;
+    const content = postContent.value.trim();
+    if(!title){
+      alert("请填写标题");
+      return;
+    }
+    if(title.length > MAX_TITLE){
+      alert(`标题不能超过${MAX_TITLE}字`);
+      return;
+    }
+    if(!content){
+      alert("请填写帖子内容");
+      return;
+    }
+    if(content.length > MAX_CONTENT){
+      alert(`内容不能超过${MAX_CONTENT}字`);
+      return;
+    }
+    const categoryNum = enumToNum[enumStr];
+    try{
+      await axios.post("/post/send",{
+        title:title,
+        categoryId:categoryNum,
+        content:content
+      })
+      alert("发布成功！");
+      modalMask.style.display = "none";
+      loadPostList(currentCat);
+    }catch(e){
+      console.error("发帖错误：",e.response?.data);
+      alert("发布失败");
+    }
+  })
+
+  async function loadPostDetail(postId){
+    currentViewPostId = postId;
+    try{
+      const res = await axios.get("/post/detail",{params:{postId}});
+      const item = res.data.data;
+      if(!item){
+        alert("帖子不存在");
+        btnBack.click();
+        return;
+      }
+      currentPostAuthorUserId = item.userId;
+      detailTitle.innerText = item.title;
+      const timeShow = formatTimeStr(item.createTime);
+      // ★ 关键修改：作者名变为可点击链接，跳转到用户主页，并附带当前详情页URL作为from参数
+      const currentUrl = encodeURIComponent(window.location.href);
+      detailMetaName.innerHTML = `作者：<a href="/my.html?userId=${item.userId}&from=${currentUrl}" style="color:#ff2442;text-decoration:none;cursor:pointer;">${item.userName}</a>`;
+      detailMetaTime.innerText = timeShow;
+      detailArticle.innerText = item.content;
+
+      btnFloatLike.style.display = "flex";
+      btnReply.style.display = "flex";
+      btnBack.style.display = "flex";
+      btnFloatEdit.style.display = "none";
+      btnFloatDelete.style.display = "none";
+      btnBlack.style.display = "none";
+
+      const cnt = item.likeCount ?? 0;
+      likeNum.textContent = cnt;
+      if(item.isLike){
+        likeHeart.textContent = "❤️";
+        likeHeart.classList.add("liked-heart");
+      }else{
+        likeHeart.textContent = "🤍";
+        likeHeart.classList.remove("liked-heart");
+      }
+
+      commentCursor = null;
+      commentCursorId = 0;
+      commentHasMore = true;
+      await loadCommentList(false);
+
+      try {
+        const authorRes = await axios.get("/post/check",{params:{postId: currentViewPostId}});
+        const isAuthor = authorRes.data.data;
+        if(isAuthor === true){
+          btnFloatEdit.style.display = "flex";
+          btnFloatDelete.style.display = "flex";
+          btnBlack.style.display = "none";
+
+          editPostTitle.value = item.title;
+          if(item.categoryId != null && item.categoryId !== ''){
+            editPostCategory.value = String(item.categoryId);
+          }else{
+            editPostCategory.value = "1";
+          }
+          editPostContent.value = item.content;
+          editTitleWordTip.innerText = `${item.title.length} / ${MAX_TITLE}`;
+          editContentWordTip.innerText = `${(item.content||'').length} / ${MAX_CONTENT}`;
+        }else{
+          btnFloatEdit.style.display = "none";
+          btnFloatDelete.style.display = "none";
+          btnBlack.style.display = "flex";
+        }
+      }catch (err){
+        console.error("判断作者接口异常",err);
+        btnFloatEdit.style.display = "none";
+        btnFloatDelete.style.display = "none";
+        btnBlack.style.display = "none";
+      }
+
+    }catch(e){
+      alert("加载帖子详情失败");
+      btnBack.click();
+    }
+  }
+
+  async function loadPostList(enumStr, isAppend = false){
+    if(loading) return;
+
+    if(!isAppend){
+      postListDom.innerHTML = "";
+      nextCursor = null;
+      nextCursorId = null;
+      hasMore = true;
+    }
+
+    loading = true;
+    currentCat = enumStr;
+
+    try{
+      let res;
+      if(searchKeyword !== ""){
+        // ========== 有搜索词：调用ES全文检索接口 ==========
+        const params = {
+          keyword: searchKeyword,
+          pageSize: PAGE_SIZE
+        };
+        if(nextCursor){
+          params.cursorValue = nextCursor;
+        }
+        if(nextCursorId != null){
+          params.cursorId = nextCursorId;
+        }
+        // ES搜索接口
+        res = await axios.get("/post/search", {params});
+      }else{
+        // ========== 无搜索词：原来MySQL帖子列表，分类+排序保留 ==========
+        const dto = {
+          sortId: currentSortId,
+          sequence: currentSequence,
+          pageSize: PAGE_SIZE
+        };
+        if(enumStr){
+          dto.categoryId = enumToNum[enumStr];
+        }
+        if(nextCursor){
+          dto.cursorValue = nextCursor;
+        }
+        if(nextCursorId != null){
+          dto.cursorId = nextCursorId;
+        }
+        res = await axios.get("/post",{params: dto});
+      }
+
+      const pageVo = res.data.data;
+      const list = pageVo.list || [];
+      nextCursor = pageVo.nextCursor;
+      nextCursorId = pageVo.nextCursorId;
+      hasMore = pageVo.hasMore;
+
+      if(!isAppend && list.length === 0){
+        postListDom.innerHTML = `<div class="empty-tip">暂时没有帖子</div>`;
+        loading = false;
+        return;
+      }
+
+      list.forEach(item=>{
+        const card = document.createElement('div');
+        card.className = "post-card";
+        const t = formatTimeStr(item.createTime);
+        const heartIcon = item.isLike ? `<span class="heart-red">❤️</span>` : `<span class="heart-gray">🤍</span>`;
+        card.innerHTML = `
+          <div class="post-title">${item.title}</div>
+          <div class="post-content">${item.content}</div>
+          <div class="post-card-footer">
+              <div class="post-info">
+                  <span class="post-info-name">${item.userName}</span>
+                  <span class="post-info-time">${t}</span>
+              </div>
+              <div class="post-like-info">${heartIcon} ${item.likeCount ??0}</div>
+          </div>
+          `
+        card.onclick = async function(){
+          const listState = {
+            cat: currentCat,
+            sortId: currentSortId,
+            sequence: currentSequence,
+            cursor: nextCursor,
+            cursorId: nextCursorId,
+            keyword: searchKeyword, // 保存当前搜索关键词，返回列表时恢复
+            scrollY: window.scrollY
+          };
+          history.pushState({ view:'detail', postId:item.id, listState }, '', `/forum.html?postId=${item.id}`);
+
+          headerBar.style.display = "none";
+          postListDom.style.display = "none";
+          detailPage.style.display = "block";
+          openModalBtn.style.display = "none";
+          window.scrollTo(0,0);
+          await loadPostDetail(item.id);
+        };
+        postListDom.appendChild(card);
+      })
+    }catch(e){
+      console.error("加载帖子错误：",e.response?.data);
+      if(!isAppend){
+        postListDom.innerHTML = `<div class="empty-tip">获取帖子失败</div>`;
+      }
+    }finally {
+      loading = false;
+    }
+  }
+
+  // ========== 新增：popstate 监听 + 辅助函数 ==========
+
+  // 显示详情页（供 popstate 调用）
+  function showDetail(postId, listState){
+    headerBar.style.display="none";
+    postListDom.style.display="none";
+    detailPage.style.display="block";
+    openModalBtn.style.display="none";
+    window.scrollTo(0,0);
+    loadPostDetail(postId);
+  }
+
+  // 恢复列表（供 popstate 调用）
+  function restoreList(listState){
+    headerBar.style.display="flex";
+    postListDom.style.display="grid";
+    detailPage.style.display="none";
+    openModalBtn.style.display="flex";
+
+    btnFloatLike.style.display = "none";
+    btnFloatEdit.style.display = "none";
+    btnFloatDelete.style.display = "none";
+    btnBlack.style.display = "none";
+    btnReply.style.display = "none";
+    btnBack.style.display = "none";
+
+    currentViewPostId = null;
+    currentPostAuthorUserId = null;
+    commentCursor = null;
+    commentHasMore = true;
+
+    if(listState){
+      currentCat=listState.cat;
+      currentSortId=listState.sortId;
+      currentSequence=listState.sequence;
+      nextCursor=listState.cursor;
+      nextCursorId=listState.cursorId;
+      searchKeyword = listState.keyword ?? "";
+      if (typeof searchInput !== 'undefined' && searchInput) {
+        searchInput.value = searchKeyword;
+      }
+    }
+    loadPostList(currentCat).then(()=>{
+      if(listState && listState.scrollY) window.scrollTo(0, listState.scrollY);
+    });
+  }
+
+
+  // 纯重置列表（无历史状态）
+  function showListAndReload(){
+    headerBar.style.display="flex";
+    postListDom.style.display="grid";
+    detailPage.style.display="none";
+    openModalBtn.style.display="flex";
+
+    btnFloatLike.style.display = "none";
+    btnFloatEdit.style.display = "none";
+    btnFloatDelete.style.display = "none";
+    btnBlack.style.display = "none";
+    btnReply.style.display = "none";
+    btnBack.style.display = "none";
+
+    currentViewPostId = null;
+    currentPostAuthorUserId = null;
+    commentCursor = null;
+    commentHasMore = true;
+    loadPostList(currentCat);
+  }
+
+  // popstate 监听
+  window.addEventListener('popstate', (e) => {
+    const st = e.state;
+    if (st && st.view === 'detail') {
+      // 再进详情
+      showDetail(st.postId, st.listState);
+    } else {
+      // 回列表：恢复分类/排序/游标/滚动
+      if (st && st.listState) restoreList(st.listState);
+      else showListAndReload();
+    }
+  });
+
+  // ========== 原有滚动加载、分类点击、页面初始化 ==========
+
+  window.addEventListener('scroll', async ()=>{
+    if(detailPage.style.display === "block"){
+      if(!commentHasMore || commentLoading) return;
+      const scrollTop = document.documentElement.scrollTop || document.body.scrollTop;
+      const scrollHeight = document.documentElement.scrollHeight;
+      const clientHeight = document.documentElement.clientHeight;
+      if(scrollTop + clientHeight +150 >= scrollHeight){
+        await loadCommentList(true);
+      }
+      return;
+    }
+    if(!hasMore) return;
+    if(loading) return;
+
+    const scrollTop = document.documentElement.scrollTop || document.body.scrollTop;
+    const scrollHeight = document.documentElement.scrollHeight;
+    const clientHeight = document.documentElement.clientHeight;
+
+    if(scrollTop + clientHeight + 150 >= scrollHeight){
+      await loadPostList(currentCat, true);
+    }
+  })
+
+  categoryItems.forEach(el=>{
+    el.addEventListener('click',()=>{
+      categoryItems.forEach(x=>x.classList.remove('active'));
+      el.classList.add('active');
+      const val = el.getAttribute('data-val');
+      loadPostList(val);
+    })
+  })
+
+  window.onload = function () {
+    loadPostList("");
+    const urlParams = new URLSearchParams(window.location.search);
+    const postId = urlParams.get('postId');
+    if (postId) {
+      headerBar.style.display = "none";
+      postListDom.style.display = "none";
+      detailPage.style.display = "block";
+      openModalBtn.style.display = "none";
+      window.scrollTo(0, 0);
+      loadPostDetail(postId);
+    }
+  };
+
+  // =========搜索按钮点击事件（ES全文检索）========
+  const searchInput = document.getElementById("searchInput");
+  const searchBtn = document.getElementById("searchBtn");
+  searchBtn.addEventListener("click", ()=>{
+    searchKeyword = searchInput.value.trim();
+    // 重新加载帖子列表（会走ES搜索）
+    loadPostList(currentCat);
+  });
+  // 回车触发搜索
+  searchInput.addEventListener("keydown", (e)=>{
+    if(e.key === "Enter"){
+      searchKeyword = searchInput.value.trim();
+      loadPostList(currentCat);
+    }
+  });
+
+</script>
+</body>
+</html>

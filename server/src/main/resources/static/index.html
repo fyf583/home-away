@@ -1,0 +1,473 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>系统主界面</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: "Microsoft Yahei", sans-serif;
+        }
+        body {
+            background-color: #f0f4f8;
+            min-height: 100vh;
+            display: flex;
+        }
+        /* 左侧侧边导航栏 */
+        .left-sidebar {
+            width: 220px;
+            background: #2c3e50;
+            color: #fff;
+            padding-top:30px;
+            flex-shrink:0;
+        }
+        .sidebar-title{
+            text-align:center;
+            font-size:18px;
+            font-weight:bold;
+            margin-bottom:30px;
+            padding:0 10px;
+        }
+        .sidebar-item{
+            padding:14px 24px;
+            cursor:pointer;
+            transition:0.25s;
+        }
+        .sidebar-item:hover{
+            background:#34495e;
+        }
+        .sidebar-item.active{
+            background:#0984e3;
+        }
+        /* 右侧整体 */
+        .right-wrap{
+            flex:1;
+            display:flex;
+            flex-direction:column;
+        }
+        .top-nav {
+            height: 60px;
+            background: #0984e3;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 30px;
+            color: #fff;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+        }
+        .nav-title {
+            font-size: 20px;
+            font-weight: bold;
+        }
+        .dropdown-wrap {
+            position: relative;
+        }
+        .dot-btn {
+            width:32px;
+            height:32px;
+            border-radius:50%;
+            background:#ffffff;
+            border:none;
+            cursor:pointer;
+            display:flex;
+            align-items:center;
+            justify-content:center;
+            font-weight:bold;
+            color:#0984e3;
+            font-size:18px;
+        }
+        .dropdown-menu {
+            position:absolute;
+            right:0;
+            top:42px;
+            width:240px;
+            background:#fff;
+            border-radius:8px;
+            box-shadow:0 4px 12px rgba(0,0,0,0.15);
+            overflow:hidden;
+            display:none;
+            z-index:999;
+        }
+        .dropdown-item {
+            padding:14px 18px;
+            color:#2d3436;
+            cursor:pointer;
+            transition:0.2s;
+        }
+        .dropdown-item:hover {
+            background:#e8f4fc;
+            color:#0984e3;
+        }
+        /* iframe容器 */
+        .iframe-container{
+            flex: 1;
+            width: 100%;
+        }
+        iframe{
+            width:100%;
+            height:100%;
+            border:0;
+        }
+
+        /* ========== 黑名单页面内嵌样式 ========== */
+        .blacklist-container{
+            flex:1;
+            padding:30px;
+            overflow:auto;
+            display:none; /* 默认隐藏 */
+        }
+        .page-title {
+            font-size: 24px;
+            color: #2c3e50;
+            margin-bottom: 24px;
+            display: flex;
+            align-items: center;
+            gap:8px;
+        }
+        .black-item {
+            background: #fff;
+            padding:18px 22px;
+            border-radius:10px;
+            margin-bottom:14px;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.08);
+            display:flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .info-left {
+            display:flex;
+            gap:30px;
+        }
+        .info-item p:first-child {
+            font-size:13px;
+            color:#888;
+            margin-bottom:4px;
+        }
+        .info-item p:last-child {
+            font-size:16px;
+            color:#2d3436;
+        }
+        .time-text {
+            color:#666;
+            font-size:14px;
+        }
+        .empty-tip {
+            text-align:center;
+            padding:60px 0;
+            color:#999;
+            font-size:16px;
+        }
+        .loading-tip {
+            text-align:center;
+            padding:20px;
+            color:#0984e3;
+        }
+        .load-more-wrap {
+            text-align:center;
+            margin-top:20px;
+        }
+        #loadMoreBtn {
+            padding:10px 26px;
+            background:#0984e3;
+            color:#fff;
+            border:none;
+            border-radius:6px;
+            cursor:pointer;
+            font-size:15px;
+        }
+        #loadMoreBtn:disabled {
+            background:#b0c8e0;
+            cursor:not-allowed;
+        }
+        /* 结束拉黑按钮样式 */
+        .cancel-black-btn{
+            padding:8px 16px;
+            background:#e74c3c;
+            color:#fff;
+            border:none;
+            border-radius:6px;
+            cursor:pointer;
+        }
+        .cancel-black-btn:hover{
+            background:#c0392b;
+        }
+    </style>
+</head>
+<body>
+<!--左侧导航：我的主页放到菜单第一个位置-->
+<div class="left-sidebar">
+    <div class="sidebar-title">🏠 系统功能菜单</div>
+    <!-- ========== 我的主页 移到最上面 ========== -->
+    <div class="sidebar-item" data-src="my.html" data-title="👤 我的主页">👤 我的主页</div>
+    <div class="sidebar-item active" data-src="bottle.html" data-title="💌 信件漂流瓶系统">💌 信件漂流瓶</div>
+    <div class="sidebar-item" data-src="forum.html" data-title="📝 论坛板块">📝 论坛板块</div>
+    <div class="sidebar-item" data-src="calendar.html" data-title="📅 日程日历">📅 日程日历</div>
+</div>
+
+<div class="right-wrap">
+    <div class="top-nav">
+        <div class="nav-title" id="navTitle">💌 信件漂流瓶系统</div>
+        <div class="dropdown-wrap" id="dropdownWrap">
+            <button class="dot-btn">●</button>
+            <div class="dropdown-menu" id="dropdownMenu">
+                <div class="dropdown-item" data-action="home">🏠 返回主页</div>
+                <div class="dropdown-item" data-action="blacklist">🚫 查看黑名单</div>
+                <div class="dropdown-item" data-action="logout">🚪 退出登录</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- iframe区域 -->
+    <div class="iframe-container" id="iframeBox">
+        <iframe id="mainIframe" src="bottle.html"></iframe>
+    </div>
+
+    <!-- ========== 内嵌黑名单DOM（默认隐藏） ========== -->
+    <div class="blacklist-container" id="blacklistBox">
+        <div class="page-title">🚫 我的黑名单</div>
+        <div id="listWrap"></div>
+        <div class="load-more-wrap">
+            <button id="loadMoreBtn" style="display:none;">加载更多</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    const token = localStorage.getItem("token");
+    const loginUserId = localStorage.getItem("userId");
+    if(!token || !loginUserId){
+        location.href="/login.html";
+    }
+
+    const iframe = document.getElementById('mainIframe');
+    const sidebarItems = document.querySelectorAll('.sidebar-item');
+    const navTitle = document.getElementById("navTitle");
+    const iframeBox = document.getElementById('iframeBox');
+    const blacklistBox = document.getElementById('blacklistBox');
+
+    // 黑名单相关变量
+    const listWrap = document.getElementById('listWrap');
+    const loadMoreBtn = document.getElementById('loadMoreBtn');
+    let nextCursorValue = null;
+    let nextCursorValueId = null;
+    let hasMore = false;
+    let loading = false;
+    const pageSize = 12;
+
+    // 格式化时间 LocalDateTime
+    function formatDateTime(dateStr) {
+        if (!dateStr) return '';
+        const date = new Date(dateStr);
+        const y = date.getFullYear();
+        const m = String(date.getMonth() + 1).padStart(2, '0');
+        const d = String(date.getDate()).padStart(2, '0');
+        const h = String(date.getHours()).padStart(2, '0');
+        const mi = String(date.getMinutes()).padStart(2, '0');
+        const s = String(date.getSeconds()).padStart(2, '0');
+        return `${y}-${m}-${d} ${h}:${mi}:${s}`;
+    }
+
+    // 渲染黑名单列表【修改：移除ID展示，增加结束拉黑按钮】
+    function renderList(dataList, append = false) {
+        if (!append) {
+            listWrap.innerHTML = '';
+        }
+        if (!dataList || dataList.length === 0) {
+            listWrap.innerHTML = `<div class="empty-tip">暂无黑名单用户</div>`;
+            return;
+        }
+        dataList.forEach(item => {
+            const html = `
+                <div class="black-item">
+                    <div class="info-left">
+                        <div class="info-item">
+                            <p>账号名</p>
+                            <p>${item.userName || '-'}</p>
+                        </div>
+                        <div class="info-item">
+                            <p>昵称</p>
+                            <p>${item.nickName || '-'}</p>
+                        </div>
+                        <div class="info-item">
+                            <p>拉黑时间</p>
+                            <p>${formatDateTime(item.createTime)}</p>
+                        </div>
+                    </div>
+                    <button class="cancel-black-btn" data-record-id="${item.id}">结束拉黑</button>
+                </div>
+            `;
+            listWrap.insertAdjacentHTML('beforeend', html);
+        })
+        // 绑定结束拉黑点击事件
+        bindCancelBlackEvent();
+    }
+
+    // 绑定结束拉黑按钮事件
+    function bindCancelBlackEvent(){
+        const btns = document.querySelectorAll('.cancel-black-btn');
+        btns.forEach(btn=>{
+            btn.onclick = async function(){
+                const recordId = this.getAttribute('data-record-id');
+                if(!confirm("确定要结束拉黑该用户吗？")) return;
+                try{
+                    const res = await fetch(`/my/cancelblack?id=${recordId}`,{
+                        method:"POST",
+                        headers:{
+                            'token': token
+                        }
+                    })
+                    const resp = await res.json();
+                    if(res.ok && resp.code === 200){
+                        alert("已取消拉黑！");
+                        // 重置游标，刷新黑名单列表
+                        nextCursorValue = null;
+                        nextCursorValueId = null;
+                        fetchBlackList();
+                    }else{
+                        alert(resp.msg || "取消拉黑失败");
+                    }
+                }catch(err){
+                    console.error(err);
+                    alert("网络异常，取消拉黑失败");
+                }
+            }
+        })
+    }
+
+    // 请求黑名单接口【这里只改了headers！其余全部原样】
+    async function fetchBlackList() {
+        if (loading) return;
+        loading = true;
+        loadMoreBtn.disabled = true;
+        if (nextCursorValue == null && nextCursorValueId == null) {
+            listWrap.innerHTML = `<div class="loading-tip">加载中...</div>`;
+        }
+
+        try {
+            const params = new URLSearchParams();
+            params.append('pageSize', pageSize);
+            if(nextCursorValue != null){
+                params.append('cursorValue', nextCursorValue);
+            }
+            if(nextCursorValueId != null){
+                params.append('cursorValueId', nextCursorValueId);
+            }
+            const res = await fetch(`/my/black?${params.toString()}`, {
+                method: 'GET',
+                headers: {
+                    'token': token
+                }
+            });
+            const resp = await res.json();
+            if (!res.ok) {
+                alert(resp.msg || "加载黑名单失败");
+                return;
+            }
+            const pageData = resp.data;
+            const records = pageData.list || [];
+            hasMore = pageData.hasMore;
+            nextCursorValue = pageData.nextCursor;
+            nextCursorValueId = pageData.nextCursorId;
+
+            renderList(records, nextCursorValue != null);
+
+            if (hasMore) {
+                loadMoreBtn.style.display = 'inline-block';
+            } else {
+                loadMoreBtn.style.display = 'none';
+            }
+        } catch (err) {
+            console.error(err);
+            alert("网络异常，加载黑名单失败");
+        } finally {
+            loading = false;
+            loadMoreBtn.disabled = false;
+        }
+    }
+
+    //加载更多
+    loadMoreBtn.addEventListener('click', () => {
+        fetchBlackList();
+    })
+
+    //导航切换iframe + 更新顶部标题
+    sidebarItems.forEach(item=>{
+        item.addEventListener('click',()=>{
+            // 切回左侧菜单，显示iframe，隐藏黑名单
+            iframeBox.style.display = "block";
+            blacklistBox.style.display = "none";
+
+            sidebarItems.forEach(i=>i.classList.remove('active'));
+            item.classList.add('active');
+            const src = item.getAttribute('data-src');
+            const title = item.getAttribute('data-title');
+
+            if(src === "my.html"){
+                if(loginUserId){
+                    iframe.src = `my.html?userId=${loginUserId}`;
+                }else{
+                    alert("用户信息缺失，请重新登录");
+                    localStorage.removeItem("token");
+                    location.href="/login.html";
+                    return;
+                }
+            }else{
+                iframe.src = src;
+            }
+            navTitle.innerText = title;
+        })
+    })
+
+    //右上角圆圈下拉菜单
+    const dropdownWrap = document.getElementById("dropdownWrap");
+    const dropdownMenu = document.getElementById("dropdownMenu");
+    const dotBtn = dropdownWrap.querySelector('.dot-btn');
+
+    dotBtn.addEventListener('click', (e)=>{
+        e.stopPropagation();
+        dropdownMenu.style.display = dropdownMenu.style.display === 'block' ? 'none':'block';
+    })
+    document.addEventListener('click', ()=>{
+        dropdownMenu.style.display = 'none';
+    })
+
+    dropdownMenu.addEventListener('click', (e)=>{
+        e.stopPropagation();
+        const targetItem = e.target.closest(".dropdown-item");
+        if(!targetItem) return;
+        const action = targetItem.getAttribute('data-action');
+        dropdownMenu.style.display = 'none';
+
+        if(action === "home"){
+            //切回漂流瓶，展示iframe，隐藏黑名单
+            iframeBox.style.display = "block";
+            blacklistBox.style.display = "none";
+
+            sidebarItems.forEach(i=>i.classList.remove('active'));
+            const bottleItem = document.querySelector('[data-src="bottle.html"]');
+            bottleItem.classList.add('active');
+            iframe.src = "bottle.html";
+            navTitle.innerText = bottleItem.getAttribute("data-title");
+        }else if(action === "blacklist"){
+            // 切换到黑名单：隐藏iframe，展示黑名单dom，加载数据
+            sidebarItems.forEach(i=>i.classList.remove('active'));
+            iframeBox.style.display = "none";
+            blacklistBox.style.display = "block";
+            navTitle.innerText = "🚫 查看黑名单";
+            //重置游标，重新加载第一页
+            nextCursorValue = null;
+            nextCursorValueId = null;
+            fetchBlackList();
+        }else if(action === "logout"){
+            //退出登录：清空token和userId，跳转登录页
+            localStorage.removeItem("token");
+            localStorage.removeItem("userId");
+            location.href="/login.html";
+        }
+    })
+</script>
+</body>
+</html>

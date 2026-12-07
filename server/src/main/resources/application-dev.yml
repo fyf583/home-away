@@ -1,0 +1,27 @@
+spring:
+  data:
+    redis:
+      host: localhost
+      port: 6379
+      timeout: 3000ms
+  datasource:
+    url: jdbc:mysql://localhost:3306/my_system?useUnicode=true&characterEncoding=utf-8&serverTimezone=Asia/Shanghai
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    username: ${MYSQL_USERNAME:root}
+    password: ${MYSQL_PASSWORD}
+  rabbitmq:
+    host: 192.168.177.128
+    port: 5672
+    username: ${RABBITMQ_USERNAME:root}
+    password: ${RABBITMQ_PASSWORD}
+    virtual-host: /
+    publisher-confirm-type: correlated
+    publisher-returns: true
+    listener:
+      simple:
+        acknowledge-mode: manual
+        prefetch: 10
+  elasticsearch:
+    uris: http://192.168.177.128:9200
+    connection-timeout: 1s
+    socket-timeout: 30s

@@ -1,0 +1,533 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>用户主页</title>
+    <script src="https://unpkg.com/vue@3/dist/vue.global.js">
+    </script>
+    <script src="https://cdn.tailwindcss.com">
+    </script>
+    <link href="https://cdn.jsdelivr.net/npm/font-awesome@4.7.0/css/font-awesome.min.css" rel="stylesheet" />
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        xhsRed: '#ff2442',
+                    }
+                }
+            }
+        }
+    </script>
+    <style type="text/tailwindcss">
+        @layer utilities {
+            .content-auto {
+                content-visibility: auto;
+            }
+            .card-shadow {
+                box-shadow: 0 2px 16px rgba(0, 0, 0, 0.06);
+            }
+            .dropdown-shadow {
+                box-shadow: 0 4px 12px rgba(0,0,0,0.12);
+            }
+        }
+    </style>
+</head>
+<body class="bg-[#f7f7f7]">
+<div id="app" class="max-w-xl mx-auto bg-white min-h-screen relative">
+    <!-- ★ 返回按钮 + 右上角更多按钮 -->
+    <div v-if="backUrl" class="sticky top-0 z-20 bg-white/90 backdrop-blur px-4 py-3 flex items-center justify-between border-b border-gray-100">
+        <button @click="goBack" class="flex items-center gap-1 text-gray-600 hover:text-xhsRed transition-colors">
+            <i class="fa fa-arrow-left"></i>
+            <span class="text-sm font-medium">返回</span>
+        </button>
+        <!-- 右上角更多 ... -->
+        <div class="relative">
+            <button @click="showDropdown = !showDropdown" class="text-gray-600 hover:text-xhsRed text-xl px-2">
+                <i class="fa fa-ellipsis-h"></i>
+            </button>
+            <!-- 下拉菜单 -->
+            <div v-if="showDropdown" class="absolute right-0 top-10 w-36 bg-white rounded-lg dropdown-shadow z-30 overflow-hidden">
+                <button @click="handleBlackUser" class="w-full text-left px-4 py-3 text-red-500 hover:bg-gray-50 flex items-center gap-2">
+                    <i class="fa fa-ban"></i>
+                    拉黑该用户
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 没有返回按钮时，单独放右上角更多 -->
+    <div v-else class="sticky top-0 z-20 bg-white/90 backdrop-blur px-4 py-3 flex items-center justify-end border-b border-gray-100">
+        <div class="relative">
+            <button @click="showDropdown = !showDropdown" class="text-gray-600 hover:text-xhsRed text-xl px-2">
+                <i class="fa fa-ellipsis-h"></i>
+            </button>
+            <div v-if="showDropdown" class="absolute right-0 top-10 w-36 bg-white rounded-lg dropdown-shadow z-30 overflow-hidden">
+                <button @click="handleBlackUser" class="w-full text-left px-4 py-3 text-red-500 hover:bg-gray-50 flex items-center gap-2">
+                    <i class="fa fa-ban"></i>
+                    拉黑该用户
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 点击空白关闭下拉 -->
+    <div v-if="showDropdown" @click="showDropdown = false" class="fixed inset-0 z-10"></div>
+
+    <!-- 全局加载 -->
+    <div v-if="loading" class="py-40 text-center text-gray-500">
+        <i class="fa fa-spinner fa-spin text-3xl"></i>
+        <p class="mt-3">加载中...</p>
+    </div>
+
+    <!-- 被拉黑 -->
+    <div v-else-if="isBlack" class="py-40 px-6 text-center">
+        <div class="w-24 h-24 rounded-full bg-gray-300 mx-auto mb-4 flex items-center justify-center">
+            <i class="fa fa-user text-gray-500 text-3xl"></i>
+        </div>
+        <h2 class="text-xl font-bold text-gray-700">{{ userInfo.nickname }}</h2>
+        <p class="text-gray-500 mt-1">账号：{{ userInfo.username }}</p>
+        <p class="mt-6 text-red-500">无法查看该用户主页内容</p>
+    </div>
+
+    <!-- 正常展示 -->
+    <div v-else>
+        <!-- 头像 & 基本信息 -->
+        <div class="pt-10 pb-4 text-center">
+            <img :src="userInfo.avatar || 'https://via.placeholder.com/120'" class="w-[120px] h-[120px] rounded-full object-cover mx-auto border-2 border-gray-100" />
+        </div>
+        <div class="px-5 pb-4">
+            <div>
+                <h2 class="text-xl font-bold text-gray-800 text-center">{{ userInfo.nickname }}</h2>
+                <p class="text-gray-400 text-sm mt-1 text-center">@{{ userInfo.username }}</p>
+            </div>
+            <p class="text-gray-400 text-sm mt-2 text-center">📅 注册：{{ userInfo.createTime }}</p>
+            <!-- 数据统计 -->
+            <div class="flex mt-4">
+                <div class="w-1/3 text-center">
+                    <p class="text-lg font-bold">{{ userInfo.postCount || 0 }}</p>
+                    <p class="text-gray-400 text-sm">帖子</p>
+                </div>
+                <div class="w-1/3 text-center">
+                    <p class="text-lg font-bold">{{ userInfo.letterCount || 0 }}</p>
+                    <p class="text-gray-400 text-sm">漂流瓶</p>
+                </div>
+                <div class="w-1/3 text-center">
+                    <p class="text-lg font-bold">{{ userInfo.calendarCount || 0 }}</p>
+                    <p class="text-gray-400 text-sm">日程</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Tab 栏：笔记 / 日程 / 喜欢 -->
+        <div class="px-5 py-3 flex items-center border-b border-gray-200 justify-around">
+            <span @click="switchTab('post')" :class="[
+                'font-bold pb-1 cursor-pointer select-none transition-all duration-200 text-center w-1/3',
+                activeTab === 'post' ? 'text-gray-800 border-b-2 border-xhsRed' : 'text-gray-400 hover:text-gray-600'
+            ]">
+                笔记
+            </span>
+            <span @click="switchTab('calendar')" :class="[
+                'font-bold pb-1 cursor-pointer select-none transition-all duration-200 text-center w-1/3',
+                activeTab === 'calendar' ? 'text-gray-800 border-b-2 border-xhsRed' : 'text-gray-400 hover:text-gray-600'
+            ]">
+                日程
+            </span>
+            <span @click="switchTab('like')" :class="[
+                'font-bold pb-1 cursor-pointer select-none transition-all duration-200 text-center w-1/3',
+                activeTab === 'like' ? 'text-gray-800 border-b-2 border-xhsRed' : 'text-gray-400 hover:text-gray-600'
+            ]">
+                喜欢
+            </span>
+        </div>
+
+        <!-- 笔记列表 -->
+        <div v-show="activeTab === 'post'" class="p-3 bg-[#f7f7f7] space-y-3">
+            <div v-for="item in postList" :key="item.id" class="bg-white rounded-2xl p-5 card-shadow cursor-pointer" @click="goToForum(item.id)">
+                <h4 class="text-2xl font-bold text-gray-800 mb-3">{{ item.title }}</h4>
+                <p class="text-gray-600 text-base mb-6 whitespace-pre-wrap break-words">{{ item.content }}</p>
+                <div class="flex items-center justify-between text-gray-400">
+                    <span>{{ item.userName || item.username }}</span>
+                    <div class="flex items-center gap-4">
+                        <span>{{ formatTime(item.createTime) }}</span>
+                        <span class="flex items-center gap-1 text-lg" @click.stop="toggleLike(item)">
+                            <i :class="item.isLike ? 'fa fa-heart text-xhsRed' : 'fa fa-heart-o'"></i>
+                            {{ item.likeCount }}
+                        </span>
+                    </div>
+                </div>
+            </div>
+            <!-- 笔记加载更多 -->
+            <div v-if="postLoading" class="py-6 text-center text-gray-500 bg-[#f7f7f7]">
+                <i class="fa fa-spinner fa-spin"></i> 加载更多笔记...
+            </div>
+            <div v-if="!postHasMore && postList.length > 0" class="py-6 text-center text-gray-400 text-sm bg-[#f7f7f7]">
+                没有更多笔记了
+            </div>
+            <div v-if="!postLoading && postList.length === 0" class="py-20 text-center text-gray-400 bg-[#f7f7f7]">
+                <i class="fa fa-file-text-o text-4xl mb-3 block"></i>
+                暂无笔记
+            </div>
+        </div>
+
+        <!-- 日程列表 -->
+        <div v-show="activeTab === 'calendar'" class="p-3 bg-[#f7f7f7] space-y-3">
+            <div v-for="item in calendarList" :key="item.id" class="bg-white rounded-2xl p-5 card-shadow">
+                <h4 class="text-lg font-semibold text-gray-800 mb-3 flex items-center gap-2">
+                    <i class="fa fa-calendar text-xhsRed"></i>
+                    {{ item.date }}
+                </h4>
+                <p class="text-gray-600 text-base mb-6 whitespace-pre-wrap break-words">{{ item.schedule }}</p>
+                <div class="flex items-center justify-between text-gray-400">
+                    <span :class="statusClass(item.status)" class="inline-block px-3 py-0.5 rounded-full text-sm font-medium">
+                        {{ statusLabel(item.status) }}
+                    </span>
+                    <span>{{ formatTime(item.createTime) }}</span>
+                </div>
+            </div>
+            <!-- 日程加载更多 -->
+            <div v-if="calendarLoading" class="py-6 text-center text-gray-500 bg-[#f7f7f7]">
+                <i class="fa fa-spinner fa-spin"></i> 加载更多日程...
+            </div>
+            <div v-if="!calendarHasMore && calendarList.length > 0" class="py-6 text-center text-gray-400 text-sm bg-[#f7f7f7]">
+                没有更多日程了
+            </div>
+            <div v-if="!calendarLoading && calendarList.length === 0" class="py-20 text-center text-gray-400 bg-[#f7f7f7]">
+                <i class="fa fa-calendar-check-o text-4xl mb-3 block"></i>
+                暂无日程
+            </div>
+        </div>
+
+        <!-- 喜欢列表 -->
+        <div v-show="activeTab === 'like'" class="p-3 bg-[#f7f7f7] space-y-3">
+            <div v-for="item in likeList" :key="item.id" class="bg-white rounded-2xl p-5 card-shadow cursor-pointer" @click="goToForum(item.id)">
+                <h4 class="text-2xl font-bold text-gray-800 mb-3">{{ item.title }}</h4>
+                <p class="text-gray-600 text-base mb-6 whitespace-pre-wrap break-words">{{ item.content }}</p>
+                <div class="flex items-center justify-between text-gray-400">
+                    <span>{{ item.userName || item.username }}</span>
+                    <div class="flex items-center gap-4">
+                        <span>{{ formatTime(item.createTime) }}</span>
+                        <span class="flex items-center gap-1 text-lg" @click.stop="toggleLike(item)">
+                            <i :class="item.isLike ? 'fa fa-heart text-xhsRed' : 'fa fa-heart-o'"></i>
+                            {{ item.likeCount }}
+                        </span>
+                    </div>
+                </div>
+            </div>
+            <!-- 喜欢加载更多 -->
+            <div v-if="likeLoading" class="py-6 text-center text-gray-500 bg-[#f7f7f7]">
+                <i class="fa fa-spinner fa-spin"></i> 加载更多喜欢...
+            </div>
+            <div v-if="!likeHasMore && likeList.length > 0" class="py-6 text-center text-gray-400 text-sm bg-[#f7f7f7]">
+                没有更多喜欢了
+            </div>
+            <div v-if="!likeLoading && likeList.length === 0" class="py-20 text-center text-gray-400 bg-[#f7f7f7]">
+                <i class="fa fa-heart-o text-4xl mb-3 block"></i>
+                暂无喜欢的内容
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    const { createApp } = Vue
+    createApp({
+        setup() {
+            const urlParams = new URLSearchParams(window.location.search);
+            const targetUserId = urlParams.get('userId');
+
+            // ★ 读取 from 参数，用于返回
+            const backUrl = Vue.ref(urlParams.get('from') || '');
+
+            // ---------- 基础状态 ----------
+            const loading = Vue.ref(true);
+            const isBlack = Vue.ref(false);
+            const userInfo = Vue.ref({});
+            const pageSize = 10;
+
+            // 下拉菜单显示状态
+            const showDropdown = Vue.ref(false);
+
+            // ---------- Tab ----------
+            const activeTab = Vue.ref('post');
+
+            // ---------- 帖子状态 ----------
+            const postList = Vue.ref([]);
+            const postLoading = Vue.ref(false);
+            const postHasMore = Vue.ref(true);
+            let postNextCursor = null;
+
+            // ---------- 日程状态 ----------
+            const calendarList = Vue.ref([]);
+            const calendarLoading = Vue.ref(false);
+            const calendarHasMore = Vue.ref(true);
+            let calendarNextCursor = null;
+
+            // ---------- 喜欢状态 ----------
+            const likeList = Vue.ref([]);
+            const likeLoading = Vue.ref(false);
+            const likeHasMore = Vue.ref(true);
+            let likeNextCursor = null;
+
+            // ---------- 通用请求 ----------
+            const request = async (url, options = {}) => {
+                const token = localStorage.getItem('token');
+                const baseHeaders = {
+                    'Content-Type': 'application/json'
+                };
+                if (token) {
+                    baseHeaders.token = token;
+                }
+                // 合并自定义header，防止options覆盖headers
+                const headers = {
+                    ...baseHeaders,
+                    ...(options.headers || {})
+                };
+
+                const res = await fetch(url, {
+                    ...options,
+                    headers
+                });
+                return await res.json();
+            };
+
+
+
+            // ---------- 用户信息 ----------
+            const getUserInfo = async () => {
+                const res = await request(`/my/user/${targetUserId}`);
+                if (res.code === 200) {
+                    userInfo.value = res.data;
+                }
+            };
+
+            // ---------- 黑名单检测 ----------
+            const checkBlack = async () => {
+                const res = await request(`/my/isBlack/${targetUserId}`);
+                if (res.code === 200) {
+                    isBlack.value = res.data;
+                }
+                if (!isBlack.value) {
+                    await getUserInfo();
+                    await loadPosts();
+                    bindScroll();
+                }
+                loading.value = false;
+            };
+
+            // ========== 拉黑用户接口 ==========
+            const handleBlackUser = async () => {
+                if (!confirm("确定要拉黑该用户吗？拉黑后将无法查看对方主页内容。")) return;
+                showDropdown.value = false;
+                try {
+                    const res = await request('/my/black', {
+                        method: 'POST',
+                        body: JSON.stringify({
+                            userBlack: targetUserId
+                        })
+                    });
+                    if (res.code === 200) {
+                        // 拉黑成功，直接切换为被拉黑页面
+                        isBlack.value = true;
+                    } else {
+                        alert(res.msg || "拉黑失败");
+                    }
+                } catch (err) {
+                    console.error('拉黑接口异常', err);
+                    alert('网络异常，拉黑失败');
+                }
+            };
+
+            // ---------- 加载帖子 ----------
+            const loadPosts = async () => {
+                if (postLoading.value || !postHasMore.value) return;
+                postLoading.value = true;
+                let url = `/my/post?userId=${targetUserId}&pageSize=${pageSize}`;
+                if (postNextCursor != null) {
+                    url += `&cursorValue=${postNextCursor}`;
+                }
+                const res = await request(url);
+                if (res.code === 200) {
+                    const data = res.data;
+                    postList.value.push(...data.list);
+                    postNextCursor = data.nextCursor;
+                    postHasMore.value = data.hasMore;
+                }
+                postLoading.value = false;
+            };
+
+            // ---------- 加载日程 ----------
+            const loadCalendars = async () => {
+                if (calendarLoading.value || !calendarHasMore.value) return;
+                calendarLoading.value = true;
+                let url = `/my/calendar?userId=${targetUserId}&pageSize=${pageSize}`;
+                if (calendarNextCursor != null) {
+                    url += `&cursorValue=${calendarNextCursor}`;
+                }
+                const res = await request(url);
+                if (res.code === 200) {
+                    const data = res.data;
+                    calendarList.value.push(...data.list);
+                    calendarNextCursor = data.nextCursor;
+                    calendarHasMore.value = data.hasMore;
+                }
+                calendarLoading.value = false;
+            };
+
+            // ---------- 加载喜欢 ----------
+            const loadLikes = async () => {
+                if (likeLoading.value || !likeHasMore.value) return;
+                likeLoading.value = true;
+                let url = `/my/like?userId=${targetUserId}&pageSize=${pageSize}`;
+                if (likeNextCursor != null) {
+                    url += `&cursorValue=${likeNextCursor}`;
+                }
+                const res = await request(url);
+                if (res.code === 200) {
+                    const data = res.data;
+                    likeList.value.push(...data.list);
+                    likeNextCursor = data.nextCursor;
+                    likeHasMore.value = data.hasMore;
+                }
+                likeLoading.value = false;
+            };
+
+            // ---------- 切换 Tab ----------
+            const switchTab = (tab) => {
+                if (activeTab.value === tab) return;
+                activeTab.value = tab;
+                if (tab === 'calendar' && calendarList.value.length === 0 && calendarHasMore.value) {
+                    loadCalendars();
+                } else if (tab === 'like' && likeList.value.length === 0 && likeHasMore.value) {
+                    loadLikes();
+                }
+            };
+
+            // ---------- 滚动加载 ----------
+            let scrollBinded = false;
+            const bindScroll = () => {
+                if (scrollBinded) return;
+                scrollBinded = true;
+                window.addEventListener('scroll', () => {
+                    const scrollTop = window.scrollY;
+                    const scrollHeight = document.documentElement.scrollHeight;
+                    const clientHeight = window.innerHeight;
+                    if (scrollTop + clientHeight >= scrollHeight - 95) {
+                        if (activeTab.value === 'post') {
+                            loadPosts();
+                        } else if (activeTab.value === 'calendar') {
+                            loadCalendars();
+                        } else if (activeTab.value === 'like') {
+                            loadLikes();
+                        }
+                    }
+                });
+            };
+
+            // ---------- 日程状态工具 ----------
+            const statusMap = {
+                1: { label: '待办', cls: 'bg-blue-50 text-blue-600' },
+                2: { label: '已完成', cls: 'bg-green-50 text-green-600' },
+                3: { label: '已删除', cls: 'bg-gray-100 text-gray-500' },
+            };
+            const statusLabel = (status) => {
+                return statusMap[status]?.label ?? '未知';
+            };
+            const statusClass = (status) => {
+                return statusMap[status]?.cls ?? 'bg-gray-100 text-gray-500';
+            };
+
+            // ---------- 时间格式化 ----------
+            const formatTime = (timeStr) => {
+                if (!timeStr) return '';
+                try {
+                    const d = new Date(timeStr);
+                    if (isNaN(d.getTime())) return timeStr;
+                    const y = d.getFullYear();
+                    const m = String(d.getMonth() + 1).padStart(2, '0');
+                    const day = String(d.getDate()).padStart(2, '0');
+                    const h = String(d.getHours()).padStart(2, '0');
+                    const min = String(d.getMinutes()).padStart(2, '0');
+                    return `${y}-${m}-${day} ${h}:${min}`;
+                } catch {
+                    return timeStr;
+                }
+            };
+
+            // ============== 跳转到论坛帖子详情 ==============
+            const goToForum = (postId) => {
+                const currentUrl = encodeURIComponent(window.location.href);
+                window.location.href = `/forum.html?postId=${postId}&returnTo=${currentUrl}`;
+            };
+
+            // ★ 返回按钮逻辑
+            const goBack = () => {
+                if (backUrl.value) {
+                    window.location.href = backUrl.value;       // 注意：不要重复 decodeURIComponent！
+                } else {
+                    window.history.back();
+                }
+            };
+
+            // 列表页点赞切换（用于笔记和喜欢列表）
+            const toggleLike = async (item) => {
+                const newLiked = !item.isLike;
+                const oldCount = item.likeCount;
+                item.isLike = newLiked;
+                item.likeCount = oldCount + (newLiked ? 1 : -1);
+                try {
+                    const res = await request(`/post/like`, {
+                        method: 'PATCH',
+                        body: JSON.stringify({ postId: item.id, liked: newLiked })
+                    });
+                    if (res.code !== 200) {
+                        throw new Error('点赞失败');
+                    }
+                } catch (e) {
+                    item.isLike = !newLiked;
+                    item.likeCount = oldCount;
+                    console.error('点赞失败', e);
+                }
+            };
+
+            // ---------- 生命周期 ----------
+            Vue.onMounted(() => {
+                if (!targetUserId) {
+                    alert('用户ID缺失');
+                    loading.value = false;
+                    return;
+                }
+                checkBlack();
+            });
+
+            return {
+                loading,
+                isBlack,
+                userInfo,
+                activeTab,
+                postList,
+                postLoading,
+                postHasMore,
+                calendarList,
+                calendarLoading,
+                calendarHasMore,
+                likeList,
+                likeLoading,
+                likeHasMore,
+                switchTab,
+                statusLabel,
+                statusClass,
+                formatTime,
+                goToForum,
+                toggleLike,
+                backUrl,
+                goBack,
+                showDropdown,
+                handleBlackUser
+            };
+        }
+    }).mount('#app');
+</script>
+</body>
+</html>

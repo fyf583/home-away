@@ -1,0 +1,95 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd" >
+<mapper namespace="com.fyf.mapper.CalendarMapper">
+    <insert id="insertSchedule">
+        insert into calendar
+        <trim prefix="(" suffix=")" suffixOverrides=",">
+            <if test="userId != null">user_id,</if>
+            <if test="date != null">date,</if>
+            <if test="schedule != null">schedule,</if>
+            <if test="status != null">status,</if>
+            <if test="createTime != null">create_time,</if>
+        </trim>
+        VALUES
+        <trim prefix="(" suffix=")" suffixOverrides=",">
+            <if test="userId != null">#{userId},</if>
+            <if test="date != null">#{date},</if>
+            <if test="schedule != null">#{schedule},</if>
+            <if test="status != null">#{status},</if>
+            <if test="createTime != null">#{createTime},</if>
+        </trim>
+    </insert>
+    <insert id="insertComment">
+        insert into calendar_comment
+        <trim prefix="(" suffix=")" suffixOverrides=",">
+            <if test="calendarId != null">calendar_id,</if>
+            <if test="userId != null">user_id,</if>
+            <if test="comment != null">comment,</if>
+            <if test="status != null">status,</if>
+            create_time
+        </trim>
+        VALUES
+        <trim prefix="(" suffix=")" suffixOverrides=",">
+            <if test="calendarId != null">#{calendarId},</if>
+            <if test="userId != null">#{userId},</if>
+            <if test="comment != null">#{comment},</if>
+            <if test="status != null">#{status},</if>
+            #{createTime}
+        </trim>
+    </insert>
+    <select id="getComments" resultType="com.fyf.entity.CalendarComment">
+        select id,user_id as userId,calendar_id as calendarId,comment,create_time as createTime from calendar_comment
+        <where>
+            status=#{status}
+            <if test="calendarId!=null">and calendar_id=#{calendarId}</if>
+            <if test="cursorValue != null">and (create_time &lt;#{cursorValue} or (create_time = #{cursorValue} and id &lt; #{cursorId}))</if>
+        </where>
+        order by create_time desc,id desc
+        limit #{pageSize}
+    </select>
+    <select id="getCommentById" resultType="com.fyf.entity.CalendarComment">
+        select id,calendar_id as calendarId,user_id as userId,comment,status,create_time as createTime from calendar_comment
+        <where>
+            <if test="id!=null">id=#{id}</if>
+        </where>
+    </select>
+    <select id="selectScheduleByDate" resultType="com.fyf.dto.CalendarDTO">
+        select id,user_id as userId,date,schedule,status,create_time as createTime from calendar
+        <where>
+            status in (1,2)
+            <if test="date!=null">and date=#{date}</if>
+            <if test="cursorValue != null">and (create_time &lt;#{cursorValue} or ( create_time = #{cursorValue} and id &lt; #{cursorId}))</if>
+        </where>
+        order by create_time desc,id desc
+        limit #{pageSize}
+    </select>
+    <update id="updateComment">
+        update calendar_comment
+        <set>
+            <if test="calendarId!=null">calendar_id=#{calendarId},</if>
+            <if test="comment!=null">comment=#{comment},</if>
+            <if test="status!=null">status=#{status},</if>
+        </set>
+        where id=#{id}
+    </update>
+    <update id="updateSchedule">
+        update calendar
+        <set>
+            <if test="schedule!=null">schedule=#{schedule},</if>
+            <if test="date!=null">date=#{date},</if>
+            <if test="status!=null">status=#{status}</if>
+        </set>
+        where id=#{id} and version=#{version}
+    </update>
+    <select id="getUserCalendars" resultType="com.fyf.dto.CalendarDTO">
+        select id,user_id as userId,date,schedule,status,create_time
+        from calendar
+        <where>
+            status in (1,2)
+            <if test="userId!=null">and user_id=#{userId}</if>
+            <if test="cursorValue != null">and create_time &lt; #{cursorValue}</if>
+        </where>
+        order by create_time desc
+        limit #{pageSize}
+    </select>
+</mapper>

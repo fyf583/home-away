@@ -1,0 +1,1185 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>日程日历</title>
+    <script src="https://cdn.bootcdn.net/ajax/libs/axios/1.6.8/axios.min.js"></script>
+    <style>
+        *{
+            margin:0;
+            padding:0;
+            box-sizing:border-box;
+            font-family:"Microsoft Yahei",sans-serif;
+        }
+        body{
+            background:#f0f4f8;
+            padding:20px;
+        }
+        .container{
+            max-width:1150px;
+            margin:0 auto;
+            display:flex;
+            gap:20px;
+        }
+        /* 左侧日历容器 */
+        .calendar-wrap{
+            width:540px;
+            background:#fff;
+            border-radius:12px;
+            padding:18px;
+            box-shadow:0 2px 12px rgba(0,0,0,0.08);
+            flex-shrink:0;
+        }
+        /* 右侧日程面板 */
+        .right-panel{
+            flex:1;
+            min-width:320px;
+            background:#ffffff;
+            border-radius:12px;
+            padding:18px;
+            box-shadow:0 2px 12px rgba(0,0,0,0.08);
+            height:fit-content;
+        }
+        .right-panel h3{
+            margin-bottom:14px;
+            color:#2d3436;
+        }
+        .panel-schedule-list{
+            max-height:520px;
+            overflow-y:auto;
+        }
+        .panel-schedule-item{
+            padding:10px 12px;
+            border:1px solid #e2e8f0;
+            border-radius:6px;
+            margin-bottom:8px;
+            transition:0.2s;
+            display:flex;
+            justify-content:space-between;
+            align-items:center;
+            gap:8px;
+        }
+        .panel-schedule-item:hover{
+            background:#f4f8fc;
+        }
+        .schedule-text{
+            flex:1;
+            white-space:pre-wrap;
+            word-break:break-all;
+        }
+        .schedule-text.can-edit{
+            cursor:pointer;
+        }
+        .schedule-text.can-edit:hover{
+            color:#0984e3;
+        }
+        .comment-icon{
+            font-size:18px;
+            cursor:pointer;
+            padding:0 6px;
+            flex-shrink:0;
+        }
+        /* ========== 删除原来条目里的complete-btn样式，弹窗内使用 ========== */
+        .dialog-btn-row{
+            display:flex;
+            gap:10px;
+            justify-content:flex-end;
+            flex-wrap:wrap;
+        }
+        .complete-btn{
+            padding:6px 14px;
+            border:none;
+            border-radius:6px;
+            background:#28a745;
+            color:#fff;
+            cursor:pointer;
+            font-size:13px;
+        }
+        .complete-btn:disabled{
+            background:#86c993;
+            cursor:not-allowed;
+        }
+        /* 绿色完成对勾 */
+        .check-mark{
+            color:#28a745;
+            font-weight:bold;
+            margin-left:6px;
+        }
+
+        .calendar-header{
+            display:flex;
+            justify-content:space-between;
+            align-items:center;
+            margin-bottom:16px;
+        }
+        .calendar-title{
+            font-size:20px;
+            font-weight:bold;
+        }
+        .btn-group button{
+            padding:6px 10px;
+            border:none;
+            background:#0984e3;
+            color:#fff;
+            border-radius:6px;
+            cursor:pointer;
+            margin:0 2px;
+            font-size:13px;
+        }
+        .btn-group button:hover{
+            background:#0773c5;
+        }
+        .week-row{
+            display:grid;
+            grid-template-columns: repeat(7,1fr);
+        }
+        .week-item{
+            text-align:center;
+            padding:8px;
+            font-weight:bold;
+            color:#666;
+            font-size:13px;
+        }
+        .day-grid{
+            display:grid;
+            grid-template-columns: repeat(7,1fr);
+            gap:4px;
+        }
+        .day-cell{
+            min-height:70px;
+            border:1px solid #e6e9ed;
+            border-radius:6px;
+            padding:4px;
+            cursor:pointer;
+            position: relative;
+            transition:0.2s;
+        }
+        .day-cell:hover{
+            background:#f0f7ff;
+        }
+        /* ==========【修改】选中日期改为浅蓝色，提高优先级 ========== */
+        .day-cell.active-select{
+            background:#e6f4ff !important;
+        }
+        .day-cell.other-month{
+            background:#f7f7f7;
+            color:#bbb;
+        }
+        /* 今天：蓝色边框，提高优先级！！！选中今天时边框依然保留 */
+        .day-cell.today{
+            border:2px solid #0984e3 !important;
+        }
+        .day-num{
+            font-size:13px;
+        }
+        /* 日程数量角标 */
+        .count-badge{
+            position:absolute;
+            bottom:3px;
+            right:3px;
+            background:#0984e3;
+            color:#fff;
+            font-size:10px;
+            border-radius:10px;
+            padding:1px 5px;
+        }
+        /*弹窗遮罩 只用于新增编辑表单*/
+        .detail-mask{
+            position:fixed;
+            top:0;
+            left:0;
+            width:100%;
+            height:100%;
+            background:rgba(0,0,0,0.4);
+            display:none;
+            align-items:center;
+            justify-content:center;
+            z-index:999;
+        }
+        .detail-box{
+            width:420px;
+            background:#fff;
+            border-radius:12px;
+            padding:20px;
+        }
+        .detail-box h3{
+            margin-bottom:12px;
+        }
+        .form-item{
+            margin-bottom:14px;
+        }
+        .form-item label{
+            display:block;
+            margin-bottom:4px;
+            font-size:14px;
+        }
+        .form-item input{
+            width:100%;
+            padding:8px;
+            border:1px solid #ccc;
+            border-radius:6px;
+        }
+        .form-item textarea{
+            width:100%;
+            height:90px;
+            padding:8px;
+            border:1px solid #ccc;
+            border-radius:6px;
+            resize:none;
+        }
+        .schedule-word-tip{
+            width:100%;
+            text-align:right;
+            font-size:12px;
+            color:#888;
+            margin-top:4px;
+        }
+        .dialog-btn-row button{
+            padding:6px 14px;
+            border-radius:6px;
+            cursor:pointer;
+            border:none;
+        }
+        .btn-cancel{
+            background:#bbbbbb;
+            color:#fff;
+        }
+        .btn-save{
+            background:#0984e3;
+            color:#fff;
+        }
+        .btn-del{
+            background:#dc3545;
+            color:#fff;
+        }
+        .empty-text{
+            color:#999;
+            text-align:center;
+            padding:20px 0;
+        }
+
+        /*====只读详情弹窗（新增）====*/
+        .readonly-mask{
+            position:fixed;
+            top:0;
+            left:0;
+            width:100%;
+            height:100%;
+            background:rgba(0,0,0,0.4);
+            display:none;
+            align-items:center;
+            justify-content:center;
+            z-index:998;
+        }
+        .readonly-box{
+            width:420px;
+            background:#fff;
+            border-radius:12px;
+            padding:24px;
+            position:relative;
+            box-shadow:0 4px 20px rgba(0,0,0,0.15);
+        }
+        .readonly-close{
+            position:absolute;
+            top:14px;
+            right:14px;
+            width:26px;
+            height:26px;
+            border-radius:50%;
+            border:none;
+            background:#eee;
+            font-size:18px;
+            cursor:pointer;
+        }
+        .readonly-box h3{
+            margin-bottom:14px;
+            color:#2d3436;
+        }
+        .readonly-item{
+            margin-bottom:12px;
+        }
+        .readonly-item label{
+            font-weight:bold;
+            color:#666;
+            display:block;
+            margin-bottom:4px;
+        }
+        .readonly-content{
+            padding:10px;
+            background:#f8f9fa;
+            border-radius:6px;
+            min-height:80px;
+            white-space:pre-wrap;
+            word-break:break-all;
+        }
+
+        /*====评论弹窗样式====*/
+        .comment-mask{
+            position:fixed;
+            top:0;
+            left:0;
+            width:100%;
+            height:100%;
+            background:rgba(0,0,0,0.4);
+            display:none;
+            align-items:center;
+            justify-content:center;
+            z-index:1000;
+        }
+        .comment-box{
+            width:560px; /* 加宽弹窗 */
+            background:#fff;
+            border-radius:12px;
+            padding:20px;
+            display:flex;
+            flex-direction:column;
+            box-shadow:0 4px 20px rgba(0,0,0,0.15);
+        }
+        /*评论弹窗头部*/
+        .comment-header{
+            display:flex;
+            justify-content:space-between;
+            align-items:center;
+            margin-bottom:12px;
+        }
+        .comment-header h3{
+            font-size:18px;
+            color:#2d3436;
+        }
+        .comment-header-buttons{
+            display:flex;
+            gap:8px;
+        }
+        .comment-add-btn{
+            width:28px;
+            height:28px;
+            border-radius:50%;
+            border:none;
+            background:#0984e3;
+            color:#fff;
+            font-size:18px;
+            cursor:pointer;
+            display:flex;
+            align-items:center;
+            justify-content:center;
+            line-height:1;
+        }
+        .comment-close-btn{
+            width:28px;
+            height:28px;
+            border-radius:50%;
+            border:none;
+            background:#eee;
+            color:#444;
+            font-size:18px;
+            cursor:pointer;
+            display:flex;
+            align-items:center;
+            justify-content:center;
+            line-height:1;
+        }
+        /*评论输入弹出层 默认隐藏，放到底部*/
+        .comment-input-pop{
+            display:none;
+            gap:8px;
+            margin-top:10px;
+            flex-wrap:wrap;
+        }
+        .comment-input-pop input{
+            flex:1;
+            padding:8px 10px;
+            border:1px solid #ccc;
+            border-radius:6px;
+            outline:none;
+        }
+        .comment-input-pop button{
+            padding:0 10px;
+            border:none;
+            border-radius:6px;
+            background:#0984e3;
+            color:#fff;
+            cursor:pointer;
+        }
+        /*字数提示*/
+        .comment-word-tip{
+            width:100%;
+            text-align:right;
+            font-size:12px;
+            color:#888;
+        }
+        .comment-list-wrap{
+            height:460px; /* 加高评论列表区域 */
+            overflow-y:auto;
+            border:1px solid #eee;
+            padding:10px;
+            border-radius:6px;
+        }
+        .comment-item{
+            padding:12px 0;
+            border-bottom:1px solid #dcdcdc;
+            display:flex;
+            justify-content:space-between;
+            align-items:flex-start;
+        }
+        .comment-item:last-child{
+            border-bottom:none;
+        }
+        .comment-text{
+            flex:1;
+            color:#333;
+            white-space:pre-wrap;
+            word-break:break-all;
+            line-height:1.5;
+            padding-right:10px;
+        }
+        .comment-del{
+            color:#dc3545;
+            cursor:pointer;
+            font-size:13px;
+            padding:3px 8px;
+            border:1px solid #dc3545;
+            border-radius:4px;
+            background:#fff;
+            transition:0.2s;
+            flex-shrink:0;
+        }
+        .comment-del:hover{
+            background:#dc3545;
+            color:#fff;
+        }
+        /*评论数量角标*/
+        .comment-badge{
+            position:relative;
+        }
+        .comment-badge .num{
+            position:absolute;
+            top:-6px;
+            right:-6px;
+            background:#dc3545;
+            color:#fff;
+            font-size:10px;
+            border-radius:10px;
+            min-width:14px;
+            height:14px;
+            text-align:center;
+            line-height:14px;
+            padding:0 3px;
+        }
+    </style>
+</head>
+<body>
+<div class="container">
+    <!--左侧日历-->
+    <div class="calendar-wrap">
+        <div class="calendar-header">
+            <div class="calendar-title" id="ymTitle"></div>
+            <div class="btn-group">
+                <button id="prevBtn">上一月</button>
+                <button id="todayBtn">今天</button>
+                <button id="nextBtn">下一月</button>
+                <button id="addScheduleBtn">添加日程</button>
+            </div>
+        </div>
+        <div class="week-row">
+            <div class="week-item">日</div>
+            <div class="week-item">一</div>
+            <div class="week-item">二</div>
+            <div class="week-item">三</div>
+            <div class="week-item">四</div>
+            <div class="week-item">五</div>
+            <div class="week-item">六</div>
+        </div>
+        <div class="day-grid" id="dayGrid"></div>
+    </div>
+    <!--右侧 点击日期展示日程面板 -->
+    <div class="right-panel" id="rightPanel">
+        <div id="panelContent">
+            <h3 id="panelDateTitle"></h3>
+            <div class="panel-schedule-list" id="panelScheduleList"></div>
+        </div>
+    </div>
+</div>
+
+<!--弹窗：仅用于新增编辑表单 -->
+<div class="detail-mask" id="mask">
+    <div class="detail-box">
+        <h3 id="dialogTitle"></h3>
+        <div id="formWrap">
+            <div class="form-item">
+                <label>日期</label>
+                <input type="date" id="schDate">
+            </div>
+            <div class="form-item">
+                <label>日程内容</label>
+                <textarea id="schContent" placeholder="请输入日程" maxlength="100"></textarea>
+                <div class="schedule-word-tip"><span id="schWordCount">0</span>/100</div>
+            </div>
+            <div class="dialog-btn-row">
+                <button class="btn-cancel" id="closeMask">取消</button>
+                <button class="btn-del" id="delBtn" style="display:none">删除</button>
+                <!-- ==========新增完成按钮，默认隐藏========== -->
+                <button class="complete-btn" id="completeBtn" style="display:none">标记完成</button>
+                <button class="btn-save" id="saveBtn">保存</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!--【新增：只读详情弹窗，别人点日程看到的】-->
+<div class="readonly-mask" id="readOnlyMask">
+    <div class="readonly-box">
+        <button class="readonly-close" id="closeReadOnlyMask">×</button>
+        <h3>日程详情</h3>
+        <div class="readonly-item">
+            <label>日期</label>
+            <div id="roDate"></div>
+        </div>
+        <div class="readonly-item">
+            <label>日程内容</label>
+            <div id="roContent" class="readonly-content"></div>
+        </div>
+    </div>
+</div>
+
+<!--评论弹窗【去掉loadMore按钮DOM，输入框放到列表下方】-->
+<div class="comment-mask" id="commentMask">
+    <div class="comment-box">
+        <!--头部：标题 + +号新增 + ×关闭-->
+        <div class="comment-header">
+            <h3>日程评论</h3>
+            <div class="comment-header-buttons">
+                <button class="comment-add-btn" id="commentAddBtn">+</button>
+                <button class="comment-close-btn" id="commentCloseBtn">×</button>
+            </div>
+        </div>
+        <div class="comment-list-wrap" id="commentListWrap"></div>
+        <!--新增评论输入行 移到列表下方，默认隐藏-->
+        <div class="comment-input-pop" id="commentInputPop">
+            <input type="text" id="commentInput" placeholder="输入评论..." maxlength="200"/>
+            <button id="sendCommentBtn">发送</button>
+            <div class="comment-word-tip"><span id="wordCount">0</span>/200</div>
+        </div>
+    </div>
+</div>
+
+<script>
+    axios.interceptors.request.use(function(config){
+        const token = localStorage.getItem("token");
+        if(token){
+            config.headers['token'] = token;
+        }
+        return config;
+    },err=>Promise.reject(err));
+
+    axios.interceptors.response.use(res=>res,err=>{
+        if(err.response && err.response.status===401){
+            alert("登录失效，请重新登录");
+        }
+        return Promise.reject(err);
+    })
+
+    const ymTitle = document.getElementById("ymTitle");
+    const dayGrid = document.getElementById("dayGrid");
+    const prevBtn = document.getElementById("prevBtn");
+    const nextBtn = document.getElementById("nextBtn");
+    const todayBtn = document.getElementById("todayBtn");
+    const addScheduleBtn = document.getElementById("addScheduleBtn");
+
+    const mask = document.getElementById("mask");
+    const dialogTitle = document.getElementById("dialogTitle");
+    const schDate = document.getElementById("schDate");
+    const schContent = document.getElementById("schContent");
+    const schWordCount = document.getElementById("schWordCount");
+    const closeMask = document.getElementById("closeMask");
+    const saveBtn = document.getElementById("saveBtn");
+    const delBtn = document.getElementById("delBtn");
+    const completeBtn = document.getElementById("completeBtn"); // 编辑弹窗完成按钮
+
+    //只读弹窗DOM
+    const readOnlyMask = document.getElementById("readOnlyMask");
+    const closeReadOnlyMask = document.getElementById("closeReadOnlyMask");
+    const roDate = document.getElementById("roDate");
+    const roContent = document.getElementById("roContent");
+
+    //右侧面板DOM
+    const rightPanel = document.getElementById("rightPanel");
+    const panelContent = document.getElementById("panelContent");
+    const panelDateTitle = document.getElementById("panelDateTitle");
+    const panelScheduleList = document.getElementById("panelScheduleList");
+
+    //评论弹窗dom
+    const commentMask = document.getElementById("commentMask");
+    const commentListWrap = document.getElementById("commentListWrap");
+    const commentInput = document.getElementById("commentInput");
+    const sendCommentBtn = document.getElementById("sendCommentBtn");
+    const commentCloseBtn = document.getElementById("commentCloseBtn");
+    const commentAddBtn = document.getElementById("commentAddBtn");
+    const commentInputPop = document.getElementById("commentInputPop");
+    const wordCount = document.getElementById("wordCount");
+
+
+    let currentYear;
+    let currentMonth;
+    let editId = null;
+    let editItem = null; //保存当前编辑的日程对象，用于判断isOwner/status
+    //保存当前选中日期
+    let selectedDateStr = "";
+    //右侧日程游标分页变量
+    let scheduleCursor = null;
+    let scheduleHasMore = false;
+    let scheduleLoading = false;
+
+    //评论弹窗变量
+    let currentCalendarId = null;
+    let cursorValue = null;
+    let hasMore = false;
+    let loadingComment = false; //加载锁，防止滚动重复请求
+    let currentCommentCount = 0;
+
+
+    function initDate(){
+        const now = new Date();
+        currentYear = now.getFullYear();
+        currentMonth = now.getMonth();
+        renderCalendar();
+        //初始化默认打开今天
+        const todayObj = new Date();
+        const todayStr = `${todayObj.getFullYear()}-${String(todayObj.getMonth()+1).padStart(2,'0')}-${String(todayObj.getDate()).padStart(2,'0')}`;
+        openDayView(todayStr);
+    }
+
+    //监听日程文本域字数
+    schContent.oninput = function(){
+        schWordCount.innerText = this.value.length;
+    }
+
+    //渲染日历骨架
+    async function renderCalendar(){
+        dayGrid.innerHTML = "";
+        ymTitle.innerText = `${currentYear}年${currentMonth+1}月`;
+        const firstDay = new Date(currentYear,currentMonth,1);
+        const lastDay = new Date(currentYear,currentMonth+1,0);
+        const firstWeek = firstDay.getDay();
+        const totalDay = lastDay.getDate();
+
+        const preMonthLast = new Date(currentYear,currentMonth,0).getDate();
+        for(let i=0;i<firstWeek;i++){
+            const cell = document.createElement("div");
+            cell.className = "day-cell other-month";
+            cell.innerHTML = `<div class="day-num">${preMonthLast-firstWeek+i+1}</div>`;
+            dayGrid.appendChild(cell);
+        }
+
+        const todayObj = new Date();
+        const todayStr = `${todayObj.getFullYear()}-${String(todayObj.getMonth()+1).padStart(2,'0')}-${String(todayObj.getDate()).padStart(2,'0')}`;
+        for(let d=1;d<=totalDay;d++){
+            const cell = document.createElement("div");
+            const dateStr = `${currentYear}-${String(currentMonth+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+            cell.className = "day-cell";
+            if(dateStr === todayStr){
+                cell.classList.add("today");
+            }
+            //如果是当前选中日期，加上高亮
+            if(dateStr === selectedDateStr){
+                cell.classList.add("active-select");
+            }
+            cell.innerHTML = `<div class="day-num">${d}</div>`;
+            cell.dataset.date = dateStr;
+            cell.onclick = ()=>openDayView(dateStr);
+            dayGrid.appendChild(cell);
+        }
+
+        const totalRender = firstWeek + totalDay;
+        const remain = totalRender%7===0?0:7 - (totalRender%7);
+        for(let i=1;i<=remain;i++){
+            const cell = document.createElement("div");
+            cell.className = "day-cell other-month";
+            cell.innerHTML = `<div class="day-num">${i}</div>`;
+            dayGrid.appendChild(cell);
+        }
+
+        await loadMonthCount();
+    }
+
+    // 请求当月每日统计 count 角标
+    async function loadMonthCount(){
+        const y = currentYear;
+        const m = String(currentMonth+1).padStart(2,'0');
+        try{
+            const res = await axios.get("/calendar",{params:{year:y, month:m}});
+            const list = res.data.data;
+            list.forEach(item=>{
+                const dom = document.querySelector(`.day-cell[data-date="${item.date}"]`);
+                if(dom){
+                    //渲染右下角数量角标
+                    const badge = document.createElement("div");
+                    badge.className = "count-badge";
+                    badge.innerText = item.count;
+                    dom.appendChild(badge);
+                }
+            })
+        }catch(err){
+            console.error("加载当月日程统计失败",err);
+        }
+    }
+
+    //【新增工具函数：更新右侧面板对应日程的评论角标】
+    function updateCommentBadge(calendarId, newCount){
+        const itemDom = panelScheduleList.querySelector(`.panel-schedule-item[data-calendar-id="${calendarId}"] .comment-icon`);
+        if(!itemDom) return;
+        if(newCount > 0){
+            itemDom.innerHTML = `✉️<span class="num">${newCount}</span>`;
+        }else{
+            itemDom.innerHTML = `✉️`;
+        }
+    }
+
+    //打开只读详情弹窗
+    function openReadOnlyDialog(item){
+        roDate.innerText = item.date;
+        roContent.innerText = item.schedule;
+        readOnlyMask.style.display = "flex";
+    }
+    function closeReadOnlyDialog(){
+        readOnlyMask.style.display = "none";
+    }
+    closeReadOnlyMask.onclick = closeReadOnlyDialog;
+
+    //渲染单条日程DOM
+    function buildScheduleItem(item){
+        // status=3 已删除，直接返回null不渲染
+        if(item.status === 3) return null;
+
+        const div = document.createElement("div");
+        div.className="panel-schedule-item";
+        div.dataset.calendarId = item.id;
+
+        // status=2 渲染绿色对勾
+        const checkHtml = item.status === 2 ? `<span class="check-mark">✅</span>` : '';
+
+        div.innerHTML = `
+            <div class="schedule-text ${item.isOwner ? 'can-edit' : ''}">${item.schedule}${checkHtml}</div>
+            <span class="comment-icon comment-badge">✉️
+                ${item.commentCount > 0 ? `<span class="num">${item.commentCount}</span>` : ''}
+            </span>
+        `;
+        const textDom = div.querySelector(".schedule-text");
+        if(item.isOwner){
+            //本人可编辑
+            textDom.onclick=()=>{
+                openEditDialog(item);
+            }
+        }else{
+            //其他人只读
+            textDom.onclick=()=>{
+                openReadOnlyDialog(item);
+            }
+        }
+        //评论按钮
+        div.querySelector(".comment-icon").onclick=()=>{
+            openCommentDialog(item.id);
+        }
+        return div;
+    }
+
+    //加载当日日程游标分页
+    async function loadDaySchedule(dateStr, reset){
+        if(scheduleLoading) return;
+        if(!scheduleHasMore && !reset) return;
+        scheduleLoading = true;
+        try{
+            const params = {date:dateStr, pageSize:10};
+            if(scheduleCursor){
+                params.cursorValue = scheduleCursor;
+            }
+            const res = await axios.get("/calendar/date",{params});
+            const pageVo = res.data.data;
+            const list = pageVo.list;
+            if(reset){
+                panelScheduleList.innerHTML = "";
+            }
+            if(list.length ===0 && reset){
+                panelScheduleList.innerHTML = `<div class="empty-text">当日暂无日程</div>`;
+            }else{
+                list.forEach(item=>{
+                    const dom = buildScheduleItem(item);
+                    if(dom){ //过滤掉status=3返回null的
+                        panelScheduleList.appendChild(dom);
+                    }
+                })
+            }
+            //✅ 由后端返回的hasMore全权赋值
+            scheduleHasMore = pageVo.hasMore;
+            scheduleCursor = pageVo.nextCursor;
+            //如果本次返回空列表，强制关闭加载更多
+            if(list.length === 0){
+                scheduleHasMore = false;
+            }
+        }catch(e){
+            if(reset){
+                panelScheduleList.innerHTML = `<div class="empty-text">获取日程失败</div>`;
+            }
+            console.error(e);
+            scheduleHasMore = false; //出错也禁止继续加载
+        }finally{
+            scheduleLoading = false;
+        }
+    }
+
+    //点击格子：右侧面板渲染当天日程
+    async function openDayView(dateStr){
+        selectedDateStr = dateStr;
+        scheduleCursor = null;
+        scheduleLoading = false;
+        panelContent.style.display = "block";
+        panelDateTitle.innerText = `【${dateStr}】日程列表`;
+        //第一次加载，reset=true
+        await loadDaySchedule(dateStr, true);
+        //重新渲染日历，刷新选中高亮
+        renderCalendar();
+    }
+
+    //监听日程列表滚动，下拉加载更多日程
+    panelScheduleList.onscroll = async function(){
+        const el = this;
+        const isBottom = el.scrollTop + el.clientHeight >= el.scrollHeight - 20;
+        //双重判断：到底 + 还有更多 + 不在加载中
+        if(isBottom && scheduleHasMore && !scheduleLoading){
+            await loadDaySchedule(selectedDateStr, false);
+        }
+    }
+
+    //新增日程弹窗
+    function openAddDialog(dateVal){
+        dialogTitle.innerText = "新增日程";
+        schDate.value = dateVal;
+        schContent.value = "";
+        schWordCount.innerText = "0";
+        editId = null;
+        editItem = null;
+        delBtn.style.display = "none";
+        completeBtn.style.display = "none"; //新增时不展示完成按钮
+        mask.style.display = "flex";
+    }
+
+    //编辑日程弹窗
+    function openEditDialog(item){
+        dialogTitle.innerText = "编辑日程";
+        schDate.value = item.date;
+        schContent.value = item.schedule;
+        schWordCount.innerText = item.schedule.length;
+        editId = item.id;
+        editItem = item;
+        delBtn.style.display = "block";
+        // isOwner=true并且status不等于2，才显示标记完成按钮
+        if(item.isOwner && item.status !== 2){
+            completeBtn.style.display = "block";
+        }else{
+            completeBtn.style.display = "none";
+        }
+        mask.style.display = "flex";
+    }
+
+    function closeDialog(){
+        mask.style.display = "none";
+        editId=null;
+        editItem=null;
+    }
+
+    //保存新增/编辑日程
+    saveBtn.onclick = async ()=>{
+        const date = schDate.value;
+        const schedule = schContent.value.trim();
+        if(!date){
+            alert("请选择日期");
+            return;
+        }
+        if(!schedule){
+            alert("请填写日程内容");
+            return;
+        }
+        if(schedule.length>100){
+            alert("日程最多100个字！");
+            return;
+        }
+        try{
+            if(editId == null){
+                //新增
+                await axios.post("/calendar",{
+                    date:date,
+                    schedule:schedule
+                })
+            }else{
+                //编辑
+                await axios.post("/calendar/update",{
+                    id:editId,
+                    date:date,
+                    schedule:schedule
+                })
+            }
+            closeDialog();
+            renderCalendar();
+            await openDayView(selectedDateStr);
+        }catch(e){
+            console.error(e);
+            alert("保存失败");
+        }
+    }
+
+    //删除日程
+    delBtn.onclick = async ()=>{
+        if(!editId) return;
+        if(!confirm("确认删除该日程?")) return;
+        try{
+            await axios.post("/calendar/delete",{id:editId})
+            closeDialog();
+            renderCalendar();
+            await openDayView(selectedDateStr);
+        }catch(err){
+            alert("删除失败");
+        }
+    }
+
+    // =========标记完成接口 PATCH + RequestParam id==========
+    completeBtn.onclick = async ()=>{
+        if(!editId) return;
+        if(!confirm("确定标记该日程为已完成？")) return;
+        try{
+            await axios.patch("/calendar/complete", {}, {
+                params:{
+                    id: editId
+                }
+            })
+            closeDialog();
+            renderCalendar();
+            await openDayView(selectedDateStr);
+        }catch(err){
+            alert("标记完成失败");
+            console.error(err);
+        }
+    }
+
+    closeMask.onclick = closeDialog;
+
+    addScheduleBtn.onclick = ()=>{
+        let defaultDate;
+        if(selectedDateStr){
+            defaultDate = selectedDateStr;
+        }else{
+            const now = new Date();
+            defaultDate = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}`;
+        }
+        openAddDialog(defaultDate);
+    }
+
+    prevBtn.onclick = ()=>{
+        currentMonth--;
+        if(currentMonth<0){
+            currentMonth =11;
+            currentYear--;
+        }
+        renderCalendar();
+    }
+    nextBtn.onclick = ()=>{
+        currentMonth++;
+        if(currentMonth>11){
+            currentMonth=0;
+            currentYear++;
+        }
+        renderCalendar();
+    }
+    todayBtn.onclick = ()=>{
+        initDate();
+    }
+
+
+    //====================评论弹窗逻辑====================
+    function closeCommentDialog(){
+        commentMask.style.display = "none";
+        currentCalendarId = null;
+        cursorValue = null;
+        hasMore = false;
+        loadingComment = false;
+        commentInput.value = "";
+        commentInputPop.style.display = "none";
+        wordCount.innerText = "0";
+    }
+    commentCloseBtn.onclick = closeCommentDialog;
+
+    //监听输入，实时更新字数统计
+    commentInput.oninput = function(){
+        wordCount.innerText = this.value.length;
+    }
+
+    //【修改：点击加号切换输入框显示/隐藏】
+    commentAddBtn.onclick = ()=>{
+        if(commentInputPop.style.display === "flex"){
+            commentInputPop.style.display = "none";
+        }else{
+            commentInputPop.style.display = "flex";
+            commentInput.focus();
+        }
+    }
+
+
+    //打开评论弹窗，加载第一页
+    async function openCommentDialog(calendarId){
+        currentCalendarId = calendarId;
+        cursorValue = null;
+        hasMore = true; //初始化为true
+        loadingComment = false;
+        commentListWrap.innerHTML = "";
+        commentInputPop.style.display = "none";
+        commentInput.value = "";
+        wordCount.innerText = "0";
+
+        // ✅ 读取当前DOM上展示的评论角标数字
+        const itemDom = panelScheduleList.querySelector(`.panel-schedule-item[data-calendar-id="${calendarId}"] .comment-icon .num`);
+        if(itemDom){
+            currentCommentCount = parseInt(itemDom.innerText);
+        }else{
+            currentCommentCount = 0; //没有角标就是0
+        }
+
+        await loadCommentList(true);
+        commentMask.style.display = "flex";
+    }
+
+    //渲染单条评论DOM工具函数
+    //渲染单条评论DOM工具函数
+    function buildCommentDom(c){
+        const div = document.createElement("div");
+        div.className = "comment-item";
+        let delHtml = c.isOwner ? `<span class="comment-del" data-id="${c.id}">删除</span>` : "";
+        div.innerHTML = `
+        <div class="comment-text">${c.comment}</div>
+        ${delHtml}
+    `;
+        const delDom = div.querySelector(".comment-del");
+        if(delDom){
+            delDom.onclick = async function(){
+                const cid = this.dataset.id;
+                if(!confirm("确定删除这条评论?")) return;
+                await axios.delete(`/calendar/comment/delete/${cid}`);
+
+                // ✅ 删除成功：前端计数 -1
+                currentCommentCount -= 1;
+                updateCommentBadge(currentCalendarId, currentCommentCount);
+
+                await loadCommentList(true);
+            }
+        }
+        return div;
+    }
+
+    //加载评论列表
+    async function loadCommentList(isReset){
+        if(loadingComment) return;
+        if(!hasMore && !isReset) return; //没有更多，禁止继续请求
+        loadingComment = true;
+        try{
+            const params = {
+                pageSize:10
+            };
+            if(cursorValue){
+                params.cursorValue = cursorValue;
+            }
+            const res = await axios.get(`/calendar/comment/${currentCalendarId}`,{params});
+            const pageVo = res.data.data;
+            const records = pageVo.list;
+            if(isReset){
+                commentListWrap.innerHTML = "";
+            }
+            if(records.length === 0 && isReset){
+                commentListWrap.innerHTML = `<div class="empty-text">暂无评论</div>`;
+            }else{
+                records.forEach(c=>{
+                    const dom = buildCommentDom(c);
+                    commentListWrap.appendChild(dom);
+                })
+            }
+            hasMore = pageVo.hasMore;
+            cursorValue = pageVo.nextCursor;
+            if(records.length ===0){
+                hasMore = false;
+            }
+        }catch(err){
+            console.error("加载评论失败",err);
+            if(isReset){
+                commentListWrap.innerHTML = `<div class="empty-text">加载评论失败</div>`;
+            }
+            hasMore = false;
+        }finally{
+            loadingComment = false;
+        }
+    }
+
+    sendCommentBtn.onclick = async ()=>{
+        const content = commentInput.value.trim();
+        if(!content){
+            alert("请输入评论");
+            return;
+        }
+        if(content.length>200){
+            alert("评论最多200个字！");
+            return;
+        }
+        try{
+            // 第一步：提交评论
+            await axios.post("/calendar/comment",{
+                calendarId: currentCalendarId,
+                comment: content
+            })
+            // ✅ 提交成功立刻清空输入框
+            commentInput.value = "";
+            wordCount.innerText = "0";
+            commentInputPop.style.display = "none";
+
+            // ✅ 前端计数 +1
+            currentCommentCount += 1;
+            updateCommentBadge(currentCalendarId, currentCommentCount);
+
+            // ✅ 重置评论游标，重新加载评论弹窗列表
+            cursorValue = null;
+            hasMore = true;
+            await loadCommentList(true);
+
+        }catch(e){
+            console.error(e);
+            alert("评论发送失败");
+        }
+    }
+
+    // ✅ 滚动监听，下拉自动加载更多
+    commentListWrap.onscroll = async function(){
+        const el = this;
+        // 距离底部20px就触发加载，留缓冲
+        const isBottom = el.scrollTop + el.clientHeight >= el.scrollHeight - 20;
+        if(isBottom && hasMore && !loadingComment){
+            await loadCommentList(false);
+        }
+    }
+
+    //点击遮罩关闭弹窗
+    mask.onclick = function(e){
+        if(e.target === mask){
+            closeDialog();
+        }
+    }
+    readOnlyMask.onclick = function(e){
+        if(e.target === readOnlyMask){
+            closeReadOnlyDialog();
+        }
+    }
+    commentMask.onclick = function(e){
+        if(e.target === commentMask){
+            closeCommentDialog();
+        }
+    }
+
+
+    initDate();
+</script>
+</body>
+</html>

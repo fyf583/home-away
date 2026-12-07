@@ -1,0 +1,116 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd" >
+<mapper namespace="com.fyf.mapper.BottleMapper">
+    <insert id="insertLetter" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO letter
+        <trim prefix="(" suffix=")" suffixOverrides=",">
+            <if test="userId != null">user_id,</if>
+            <if test="type != null">type,</if>
+            <if test="replyOrNot != null">reply_or_not,</if>
+            <if test="beforeId != null">before_id,</if>
+            <if test="relatedId != null">related_id,</if>
+            <if test="relatedUser != null">related_user,</if>
+            <if test="article != null">article,</if>
+            <if test="status != null">status,</if>
+            <if test="createTime != null">create_time,</if>
+            <if test="receiveTime != null">receive_time,</if>
+        </trim>
+        VALUES
+        <trim prefix="(" suffix=")" suffixOverrides=",">
+            <if test="userId != null">#{userId},</if>
+            <if test="type != null">#{type},</if>
+            <if test="replyOrNot != null">#{replyOrNot},</if>
+            <if test="beforeId != null">#{beforeId},</if>
+            <if test="relatedId != null">#{relatedId},</if>
+            <if test="relatedUser != null">#{relatedUser},</if>
+            <if test="article != null">#{article},</if>
+            <if test="status != null">#{status},</if>
+            <if test="createTime != null">#{createTime},</if>
+            <if test="receiveTime != null">#{receiveTime},</if>
+        </trim>
+    </insert>
+    <update id="updateLetter">
+        UPDATE letter
+        <set>
+            <if test="letter.type != null">type = #{letter.type},</if>
+            <if test="letter.beforeId != null">before_id = #{letter.beforeId},</if>
+            <if test="letter.relatedId != null">related_id = #{letter.relatedId},</if>
+            <if test="letter.relatedUser != null">related_user = #{letter.relatedUser},</if>
+            <if test="letter.article != null">article = #{letter.article},</if>
+            <if test="letter.status != null">status = #{letter.status},</if>
+            <if test="letter.receiveTime != null">receive_time = #{letter.receiveTime},</if>
+        </set>
+        where id = #{letter.id} and status=#{oldStatus}
+    </update>
+    <select id="getReplysByUserId" resultType="com.fyf.dto.LetterDTO">
+        select id,user_id as userId,before_id as beforeId,related_id as relatedId,article,status,reply_or_not as replyOrNot,create_time as createTime from letter
+            <where>
+                related_user=#{userId} and user_id!=#{userId} and type=2
+                <if test="status != null">and status=#{status}</if>
+                <if test="black!=null and black.size()>0">
+                    user_id not int
+                    <foreach collection="black" item="userBlack" open="(" separator="," close=")">
+                        #{userBlack}
+                    </foreach>
+                </if>
+                <if test="cursorValue!=null">and (create_time &lt; #{cursorValue} or (create_time = #{cursorValue} and id &lt; #{cursorId}))</if>
+            </where>
+        order by create_time desc,id desc
+        limit #{pageSize}
+    </select>
+    <select id="getTextsByIds" resultType="java.util.Map">
+        select id,article as text from letter
+        <where>
+            status=2
+            <if test="beforeIdList!=null and beforeIdList.size()>0">
+                and id in
+                <foreach collection="beforeIdList" item="id" close=")" separator="," open="(">
+                #{id}
+                </foreach>
+            </if>
+        </where>
+    </select>
+    <select id="myReplys" resultType="com.fyf.dto.LetterDTO">
+        select id,user_id as userId,before_id as beforeId,related_id as relatedId,article,status,reply_or_not as replyOrNot,create_time as createTime from letter
+        <where>
+            type=2
+            <if test="userId!=null">and user_id=#{userId}</if>
+            <if test="black!=null and black.size()>0">
+                and related_user not in
+                <foreach collection="black" open="(" separator="," close=")" item="user_black">
+                    #{user_black}
+                </foreach>
+            </if>
+            <if test="cursorValue != null">and (create_time &lt; #{cursorValue} or (create_time = #{cursorValue} and id &lt; #{cursorId}))</if>
+        </where>
+        order by create_time desc,id asc
+        limit #{pageSize}
+    </select>
+    <select id="getAllLettersById" resultType="com.fyf.dto.LetterDTO">
+        select id,user_id as userId,before_id as beforeId,related_id as relatedId,article,status,reply_or_not as replyOrNot,create_time as createTime from letter
+        <where>
+            status=2
+            <if test="userId!=null">and related_user=#{userId}</if>
+            <if test="black!=null and black.size()>0">
+                user_id not in
+                <foreach collection="black" item="user_black" open="(" separator="," close=")">
+                    #{user_black}
+                </foreach>
+            </if>
+            <if test="cursorValue != null">and (create_time &lt; #{cursorValue} or (create_time = #{cursorValue} and id &lt; #{cursorId}))</if>
+        </where>
+        order by create_time desc,id asc
+        limit #{pageSize}
+    </select>
+    <select id="selectExpiredLetterBatch" resultType="java.lang.Long">
+        SELECT id FROM letter
+        WHERE status = #{status}
+          AND DATE_ADD(create_time,INTERVAL 7 DAY) &lt; NOW()
+            LIMIT #{pageSize}
+    </select>
+    <update id="setLetterExpiredById">
+        UPDATE letter
+        SET status = #{newStatus}
+        WHERE id = #{id} AND status = #{oldStatus}
+    </update>
+</mapper>

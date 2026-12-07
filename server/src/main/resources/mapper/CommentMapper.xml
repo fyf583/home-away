@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd" >
+<mapper namespace="com.fyf.mapper.CommentMapper">
+    <insert id="insertComment">
+        insert into comment
+        <trim prefix="(" suffix=")" suffixOverrides=",">
+            <if test="postId != null">post_id,</if>
+            <if test="userId != null">user_id,</if>
+            <if test="content != null">content,</if>
+            <if test="status != null">status,</if>
+            <if test="likeCount != null">like_count,</if>
+            <if test="createTime != null">create_time,</if>
+        </trim>
+        VALUES
+        <trim prefix="(" suffix=")" suffixOverrides=",">
+            <if test="postId != null">#{postId},</if>
+            <if test="userId != null">#{userId},</if>
+            <if test="content != null">#{content},</if>
+            <if test="status != null">#{status},</if>
+            <if test="likeCount != null">#{likeCount},</if>
+            <if test="createTime != null">#{createTime},</if>
+        </trim>
+    </insert>
+    <select id="selectAllCommentByPostId" resultType="commentVO">
+        select c.id,
+        c.user_id as userId,
+        u.nickname as userName,
+        c.content,
+        c.like_count as likeCount,
+        c.create_time as createTime
+        from comment c
+        LEFT JOIN user u ON c.user_id = u.id
+        <where>
+            c.status = 1
+            <if test="postId!=null">and c.post_id=#{postId}</if>
+            <if test="cursorValue != null and cursorValue != ''">
+                and (c.create_time &gt; #{cursorValue} or (c.create_time=#{cursorValue} and c.id &gt;#{cursorId} ))
+            </if>
+            <if test="blackUserIdSet!=null and blackUserIdSet.size()>0">
+                and c.user_id not in
+                <foreach collection="blackUserIdSet" item="userBlack" open="(" separator="," close=")">
+                    #{userBlack}
+                </foreach>
+            </if>
+        </where>
+        order by c.create_time asc,id asc
+        limit #{pageSize}
+    </select>
+</mapper>

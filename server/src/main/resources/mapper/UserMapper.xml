@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd" >
+<mapper namespace="com.fyf.mapper.UserMapper">
+    <insert id="insert">
+        INSERT INTO user
+        <trim prefix="(" suffix=")" suffixOverrides=",">
+            <if test="username != null">username,</if>
+            <if test="password != null">password,</if>
+            <if test="nickname != null">nickname,</if>
+            <if test="phone != null">phone,</if>
+            <if test="avatar != null">avatar,</if>
+            <if test="createTime != null">create_time,</if>
+            <if test="updateTime != null">update_time,</if>
+        </trim>
+        <trim prefix="VALUES (" suffix=")" suffixOverrides=",">
+            <if test="username != null">#{username},</if>
+            <if test="password != null">#{password},</if>
+            <if test="nickname != null">#{nickname},</if>
+            <if test="phone != null">#{phone},</if>
+            <if test="avatar != null">#{avatar},</if>
+            <if test="createTime != null">#{createTime},</if>
+            <if test="updateTime != null">#{updateTime},</if>
+        </trim>
+    </insert>
+    <select id="getBlackList" resultType="com.fyf.vo.BlackListVO">
+        select b.id,u.userName,u.nickName,u.create_time
+        from user_blacklist b
+        inner join user u ON b.user_black = u.id
+        <where>
+            b.user_id=#{userId}
+            and b.status = #{status}
+            <if test="cursorValue!=null">
+                and (b.create_time &lt; #{cursorValue} or (b.create_time = #{cursorValue} and b.id &lt; #{cursorValueId}))
+            </if>
+        </where>
+        order by b.create_time asc,b.id asc
+        limit #{pageSize}
+    </select>
+    <insert id="insertblack">
+        INSERT INTO user_blacklist(user_id, user_black, status, create_time)
+        VALUES (#{userId}, #{userBlack}, #{status}, #{createTime})
+            ON DUPLICATE KEY UPDATE status = #{status}
+    </insert>
+</mapper>
