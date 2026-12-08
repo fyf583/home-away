@@ -569,20 +569,39 @@ public class PostServiceImpl implements PostService {
 
     @Override
     public void sendComment(CommentDTO commentDTO) {
+        Long userId = BaseContext.getCurrentId();
+        if (userId == null) {
+            throw new LoginException("请先登录");
+        }
         if (commentDTO.getPostId() == null) {
             throw new PostException("帖子ID不能为空");
         }
-        if (commentDTO.getContent() == null || commentDTO.getContent().isBlank()) {
+        String content = commentDTO.getContent();
+        if (content == null || content.trim().isEmpty()) {
             throw new PostException("评论内容不能为空");
         }
+        content = content.trim();
+        if (content.length() > 1000) {
+            throw new PostException("评论不能超过1000字");
+        }
+
+        Post post = postMapper.getPostById(commentDTO.getPostId());
+        if (post == null || PostStatusEnum.DELETE.getCode().equals(post.getStatus())) {
+            throw new PostException("帖子不存在或已删除");
+        }
+        if (!PostStatusEnum.PUBLIC.getCode().equals(post.getStatus())) {
+            throw new PostException("该帖子暂不可评论");
+        }
+
         Comment comment = new Comment();
         BeanUtils.copyProperties(commentDTO, comment);
-
-        Long userId = BaseContext.getCurrentId();
         comment.setUserId(userId);
+        comment.setContent(content);
         comment.setStatus(CommentStatusEnum.SUBMIT.getCode());
 
-        commentMapper.insertComment(comment);
+        if (commentMapper.insertComment(comment) == 0) {
+            throw new PostException("评论提交失败，请重试");
+        }
     }
 
     @Override
@@ -718,7 +737,12 @@ public class PostServiceImpl implements PostService {
         if(!loginUserId.equals(dbPost.getUserId())){
             throw new PostException("无权限编辑该帖子");
         }
-        dbPost.setTitle(postEditDTO.getTitle());
+        if (PostStatusEnum.DRAFT.getCode().equals(dbPost.getStatus())) {
+            validateDraft(postEditDTO.getTitle(), postEditDTO.getContent());
+        } else {
+            validatePostForPublish(postEditDTO.getTitle(), postEditDTO.getContent());
+        }
+        dbPost.setTitle(postEditDTO.getTitle().trim());
         dbPost.setContent(postEditDTO.getContent());
         dbPost.setCategoryId(postEditDTO.getCategoryId());
         int affectedRows = postMapper.updatePost(dbPost);

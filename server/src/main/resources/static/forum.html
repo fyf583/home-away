@@ -1306,10 +1306,14 @@
       return;
     }
     try{
-      await axios.post("/post/comment",{
+      const res = await axios.post("/post/comment",{
         postId: currentViewPostId,
         content: content
       })
+      if(res.data.code !== 200){
+        alert("评论提交失败：" + (res.data.msg || ""));
+        return;
+      }
       alert("评论提交成功！");
       commentMask.style.display = "none";
       commentCursor = null;

@@ -11,7 +11,7 @@ import java.util.*;
 
 @Mapper
 public interface CommentMapper {
-    void insertComment(Comment comment);
+    Integer insertComment(Comment comment);
 
     @Update("update comment set status=2 where id=#{id}")
     void deleteComment(Long id);
