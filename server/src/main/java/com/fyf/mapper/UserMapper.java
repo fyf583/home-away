@@ -26,7 +26,7 @@ public interface UserMapper {
     @Select("select user_black from user_blacklist where user_id=#{userId} and status=1")
     Set<Long> queryBlackAuthorByUserId(Long userId);
 
-    @Select("select exists(select 1 from user_blacklist where user_id=#{userId} and user_black=#{blackId})")
+    @Select("select exists(select 1 from user_blacklist where user_id=#{userId} and user_black=#{blackId} and status=1)")
     Boolean isBlack(Long userId,Long blackId);
 
     @Select("select username,nickname,avatar,status,create_time as createTime from user where id=#{userId}")
@@ -36,6 +36,6 @@ public interface UserMapper {
 
     Integer insertblack(UserBlacklist userBlacklist);
 
-    @Select("select user_id as userId,user_black as userBlack from user_blacklist where id=#{id}")
+    @Select("select user_id as userId,user_black as userBlack,status from user_blacklist where id=#{id}")
     UserBlacklist getBlackById(Long id);
 }

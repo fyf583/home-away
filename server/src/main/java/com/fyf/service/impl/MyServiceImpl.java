@@ -9,6 +9,7 @@ import com.fyf.mapper.CalendarMapper;
 import com.fyf.mapper.MyMapper;
 import com.fyf.mapper.PostMapper;
 import com.fyf.mapper.UserMapper;
+import com.fyf.service.BlacklistService;
 import com.fyf.service.MyService;
 import com.fyf.utils.BaseContext;
 import com.fyf.vo.BlackListVO;
@@ -36,6 +37,8 @@ public class MyServiceImpl implements MyService {
     private PostMapper postMapper;
     @Autowired
     private CalendarMapper calendarMapper;
+    @Autowired
+    private BlacklistService blacklistService;
 
     @Override
     public UserVO getUser(Long targetUser) {
@@ -146,8 +149,7 @@ public class MyServiceImpl implements MyService {
         if (userId.equals(targetUser)) {
             return false;
         }
-        Boolean isBlack = userMapper.isBlack(userId,targetUser);
-        return isBlack;
+        return blacklistService.isBlack(userId, targetUser);
     }
 
     @Override
@@ -221,12 +223,14 @@ public class MyServiceImpl implements MyService {
         }
 
         UserBlacklist black = userMapper.getBlackById(id);
-
-        if(UserBlacklistEnum.UNLOCK.getCode().equals(black.getStatus())){
-            throw new UserException("该用户尚未被拉黑");
+        if (black == null) {
+            throw new UserException("拉黑记录不存在");
         }
         if (!userId.equals(black.getUserId())) {
             throw new UserException("报错了，请重试");
+        }
+        if (UserBlacklistEnum.UNLOCK.getCode().equals(black.getStatus())) {
+            throw new UserException("该用户尚未被拉黑");
         }
         UserBlacklist userBlacklist = new UserBlacklist();
         userBlacklist.setUserId(userId);
@@ -234,6 +238,6 @@ public class MyServiceImpl implements MyService {
         userBlacklist.setStatus(UserBlacklistEnum.UNLOCK.getCode());
         userMapper.insertblack(userBlacklist);
 
-        stringRedisTemplate.opsForSet().remove("black:user:"+userId,black.getUserBlack().toString());
+        blacklistService.removeBlack(userId, black.getUserBlack());
     }
 }

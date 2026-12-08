@@ -15,6 +15,7 @@ import com.fyf.exception.LoginException;
 import com.fyf.exception.UserException;
 import com.fyf.mapper.BottleMapper;
 import com.fyf.mapper.UserMapper;
+import com.fyf.service.BlacklistService;
 import com.fyf.service.BottleService;
 import com.fyf.utils.BaseContext;
 import com.fyf.vo.CursorPageVO;
@@ -41,6 +42,8 @@ public class BottleServiceImpl implements BottleService {
     private StringRedisTemplate stringRedisTemplate;
     @Autowired
     private RabbitTemplate rabbitTemplate;
+    @Autowired
+    private BlacklistService blacklistService;
 
     public static final Integer MAX_RETRY_COUNT = 10;
 
@@ -70,14 +73,8 @@ public class BottleServiceImpl implements BottleService {
                 getCount++;
                 continue;
             }
-            Boolean checked;
-            try {
-                checked = stringRedisTemplate.opsForSet().isMember("user:black:"+userId,letter.getUserId().toString());
-            } catch (RedisSystemException | RedisConnectionFailureException e) {
-                log.info("Redis暂时没用，改查数据库");
-                checked = bottleMapper.checkBlackOrNot(userId,letter.getUserId());
-            }
-            if (Boolean.FALSE.equals(checked)) {
+            boolean checked = blacklistService.isBlack(userId, letter.getUserId());
+            if (!checked) {
                 Integer oldStatus = letter.getStatus();
                 letter.setStatus(LetterStatusEnum.RECEIVE.getCode());
                 letter.setRelatedUser(userId);
@@ -230,23 +227,7 @@ public class BottleServiceImpl implements BottleService {
         }
 
         Long status = letterDTO.getStatus();
-        Set<Long> black = new HashSet<>();
-        try {
-            Set<String> members = stringRedisTemplate.opsForSet().members("user:black:" + userId);
-            if(members != null && members.size() > 0){
-                for (String member : members) {
-                    Long memberId = null;
-                    try {
-                        memberId = Long.parseLong(member);
-                    } catch (NumberFormatException e) {
-                        log.warn("非法黑名单成员ID: {}", memberId);
-                    }
-                    black.add(memberId);
-                }
-            }
-        } catch (RedisSystemException | RedisConnectionFailureException e) {
-            black = userMapper.queryBlackAuthorByUserId(userId);
-        }
+        Set<Long> black = blacklistService.getBlackUserIds(userId);
         List<LetterDTO> replys = bottleMapper.getReplysByUserId(userId,status,black,pageSize+1,cursorValue,cursorId);
 
         CursorPageVO<LetterDTO> vo = new CursorPageVO<>();
@@ -309,23 +290,7 @@ public class BottleServiceImpl implements BottleService {
             throw new LoginException("请先登录~");
         }
 
-        Set<Long> black = new HashSet<>();
-        try {
-            Set<String> members = stringRedisTemplate.opsForSet().members("user:black:" + userId);
-            if(members != null && members.size() > 0){
-                for (String member : members) {
-                    Long memberId = null;
-                    try {
-                        memberId = Long.parseLong(member);
-                    } catch (NumberFormatException e) {
-                        log.warn("非法黑名单成员ID: {}", memberId);
-                    }
-                    black.add(memberId);
-                }
-            }
-        } catch (RedisSystemException | RedisConnectionFailureException e) {
-            black = userMapper.queryBlackAuthorByUserId(userId);
-        }
+        Set<Long> black = blacklistService.getBlackUserIds(userId);
         List<LetterDTO> replys = bottleMapper.myReplys(userId,black,pageSize+1,cursorValue,cursorId);
 
         CursorPageVO<LetterDTO> vo = new CursorPageVO<>();
@@ -399,13 +364,7 @@ public class BottleServiceImpl implements BottleService {
         if(affectedRows == 0){
             throw new UserException("拉黑用户失败");
         }
-        try {
-            stringRedisTemplate.opsForSet().add("user:black:"+userId,blackId.toString());
-        }catch (RedisSystemException | RedisConnectionFailureException e){
-            log.warn("Redis暂时没用，发送mq");
-            // TODO:拉黑
-            // rabbitTemplate.convertAndSend();
-        }
+        blacklistService.addBlack(userId, blackId);
     }
 
     @Override
@@ -423,23 +382,7 @@ public class BottleServiceImpl implements BottleService {
             throw new LoginException("请先登录~");
         }
 
-        Set<Long> black = new HashSet<>();
-        try {
-            Set<String> members = stringRedisTemplate.opsForSet().members("user:black:" + userId);
-            if(members != null && members.size() > 0){
-                for (String member : members) {
-                    Long memberId = null;
-                    try {
-                        memberId = Long.parseLong(member);
-                    } catch (NumberFormatException e) {
-                        log.warn("非法黑名单成员ID: {}", memberId);
-                    }
-                    black.add(memberId);
-                }
-            }
-        } catch (RedisSystemException | RedisConnectionFailureException e) {
-            black = userMapper.queryBlackAuthorByUserId(userId);
-        }
+        Set<Long> black = blacklistService.getBlackUserIds(userId);
         List<LetterDTO> letters = bottleMapper.getAllLettersById(userId,black,pageSize+1,cursorValue,cursorId);
 
         CursorPageVO<LetterDTO> vo = new CursorPageVO<>();

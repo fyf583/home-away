@@ -11,6 +11,7 @@ import com.fyf.mapper.CommentMapper;
 import com.fyf.mapper.MyMapper;
 import com.fyf.mapper.PostMapper;
 import com.fyf.mapper.UserMapper;
+import com.fyf.service.BlacklistService;
 import com.fyf.service.PostService;
 import com.fyf.service.es.EsPostService;
 import com.fyf.utils.BaseContext;
@@ -57,9 +58,9 @@ public class PostServiceImpl implements PostService {
     private RabbitTemplate rabbitTemplate;
     @Autowired
     private EsPostService esPostService;
+    @Autowired
+    private BlacklistService blacklistService;
 
-    private final static String BLACK = "black:user:";
-    private final static String EMPTY = "EMPTY";
     private final String LIKE_COUNT_KEY_PREFIX = "like:count:";
     private final String LIKE_POST_SET_PREFIX = "like:post:";
 
@@ -126,54 +127,8 @@ public class PostServiceImpl implements PostService {
 
         // 处理黑名单
         Long userId = BaseContext.getCurrentId();
-        Set<Long> blackAuthorIdSet = new HashSet<>();
-        Set<String> blackAuthorIdSetStr = null;
+        Set<Long> blackAuthorIdSet = blacklistService.getBlackUserIds(userId);
         Boolean redisError = false;
-        if (userId != null) {
-            // 查Redis是否存用户黑名单
-            try {
-                blackAuthorIdSetStr = stringRedisTemplate.opsForSet().members(BLACK + userId);
-            } catch (RedisConnectionFailureException | RedisSystemException e) {
-                log.warn("Redis异常,查询数据库",e);
-                redisError = true;
-            }
-
-            if (redisError) {
-                // Redis挂了
-                blackAuthorIdSet = userMapper.queryBlackAuthorByUserId(userId);
-            } else if (blackAuthorIdSetStr != null) {
-                if (blackAuthorIdSetStr.contains(EMPTY)) {
-                    // Redis中无数据（存的是Empty）
-                    blackAuthorIdSet = new HashSet<>();
-                } else {
-                    // 正常黑名单ID集合
-                    blackAuthorIdSet = blackAuthorIdSetStr.stream()
-                            .map(str -> {
-                                try {
-                                    return Long.valueOf(str);
-                                } catch (NumberFormatException ex) {
-                                    log.warn("黑名单存在非法作者ID:{}", str);
-                                    return null;
-                                }
-                            })
-                            .filter(Objects::nonNull)
-                            .collect(Collectors.toSet());
-                }
-            } else {
-                blackAuthorIdSet = userMapper.queryBlackAuthorByUserId(userId);
-                try {
-                    if (!blackAuthorIdSet.isEmpty()) {
-                        stringRedisTemplate.opsForSet().add(BLACK + userId,
-                                blackAuthorIdSet.stream().map(String::valueOf).toArray(String[]::new));
-                    } else {
-                        stringRedisTemplate.opsForSet().add(BLACK + userId, EMPTY);
-                    }
-                    stringRedisTemplate.expire(BLACK + userId, 1, TimeUnit.HOURS);
-                } catch (Exception ignored) {
-                    log.warn("回写黑名单缓存失败",ignored);
-                }
-            }
-        }
 
             // 查询帖子
         List<PostConciseDTO> posts = postMapper.getPosts(
@@ -464,39 +419,7 @@ public class PostServiceImpl implements PostService {
         if (userId == null) {
             throw new LoginException("请先登录~");
         }
-        String key = BLACK +  userId;
-        Set<Long> blackUserIdSet = new HashSet<>();
-        try{
-            Set<String> blackUserIdSetStr = stringRedisTemplate.opsForSet().members(key);
-            if(blackUserIdSetStr != null){
-                for (String userIdStr : blackUserIdSetStr) {
-                    if ("EMPTY".equals(userIdStr)) {
-                        continue;
-                    }
-                    try {
-                        blackUserIdSet.add(Long.valueOf(userIdStr));
-                    } catch (NumberFormatException e) {
-                        log.warn("黑名单脏数据，类型转换错误，value:{}", userIdStr, e);
-                    }
-                }
-            }else {
-                Set<Long> tempSet = userMapper.queryBlackAuthorByUserId(userId);
-                if (tempSet != null) {
-                    blackUserIdSet = tempSet;
-                    stringRedisTemplate.opsForSet().add(key, tempSet.stream().map(String::valueOf).toArray(String[]::new));
-                    stringRedisTemplate.expire(key, 1, TimeUnit.HOURS);
-                }else {
-                    stringRedisTemplate.opsForSet().add(key,"EMPTY");
-                    stringRedisTemplate.expire(key, 1, TimeUnit.HOURS);
-                }
-            }
-        }catch (RedisConnectionFailureException | RedisSystemException e){
-            log.warn("Redis 不可用，降级查库", e);
-            Set<Long> tempSet = userMapper.queryBlackAuthorByUserId(userId);
-            if (tempSet != null && !tempSet.isEmpty()) {
-                blackUserIdSet = tempSet;
-            }
-        }
+        Set<Long> blackUserIdSet = blacklistService.getBlackUserIds(userId);
         List<CommentVO> comments = commentMapper.selectAllCommentByPostId(commentPageDTO.getPostId(),blackUserIdSet,cursorValue,cursorId,pageSize+1);
 
         CursorPageVO<CommentVO> vo = new CursorPageVO<>();
@@ -623,22 +546,11 @@ public class PostServiceImpl implements PostService {
         userBlacklist.setUserId(userId);
         userBlacklist.setStatus(UserBlacklistEnum.BLACK.getCode());
 
-        Boolean isBlack;
-        try {
-            isBlack = stringRedisTemplate.opsForSet().isMember("black:user:" + userId, targetUser.toString());
-        } catch (RedisConnectionFailureException | RedisSystemException e) {
-            isBlack = postMapper.isBlacked(userId,targetUser);
-        }
-        if (Boolean.TRUE.equals(isBlack)) {
+        if (blacklistService.isBlack(userId, targetUser)) {
             throw new PostException("该用户已被拉黑");
         }
         userMapper.insertblack(userBlacklist);
-        try {
-            stringRedisTemplate.opsForSet().add("black:user:" + userId, targetUser.toString());
-            stringRedisTemplate.expire("black:user:" + userId, 1, TimeUnit.HOURS);
-        } catch (RedisConnectionFailureException | RedisSystemException e) {
-            log.warn("Redis 不可用，黑名单缓存更新失败", e);
-        }
+        blacklistService.addBlack(userId, targetUser);
     }
 
     @Override
@@ -660,21 +572,11 @@ public class PostServiceImpl implements PostService {
         userBlacklist.setStatus(UserBlacklistEnum.UNLOCK.getCode());
         userBlacklist.setUserId(userId);
 
-        Boolean isBlack;
-        try {
-            isBlack = stringRedisTemplate.opsForSet().isMember("black:user:" + userId, targetUser);
-        }catch (RedisConnectionFailureException | RedisSystemException e){
-            isBlack = postMapper.isBlacked(userId,targetUser);
-        }
-        if (Boolean.FALSE.equals(isBlack)) {
+        if (!blacklistService.isBlack(userId, targetUser)) {
             throw new PostException("该用户未被拉黑");
         }
         userMapper.insertblack(userBlacklist);
-        try {
-            stringRedisTemplate.opsForSet().remove("black:user:" + userId, targetUser);
-        }catch (RedisConnectionFailureException | RedisSystemException e){
-            log.warn("Redis 不可用，黑名单缓存更新失败", e);
-        }
+        blacklistService.removeBlack(userId, targetUser);
     }
 
     @Override
