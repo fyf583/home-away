@@ -582,21 +582,31 @@ public class PostServiceImpl implements PostService {
     @Override
     public void likePost(LikeDTO likeDTO) {
         Long userId = BaseContext.getCurrentId();
-        Long postId = likeDTO.getPostId();
         if (userId == null) {
             throw new LoginException("请先登录");
         }
+        Long postId = likeDTO.getPostId();
         if (postId == null) {
             throw new PostException("postId不能为空");
         }
-        Boolean isLike = likeDTO.getLiked();
+        if (likeDTO.getLiked() == null) {
+            throw new PostException("点赞状态不能为空");
+        }
+        Post post = postMapper.getPostById(postId);
+        if (post == null || PostStatusEnum.DELETE.getCode().equals(post.getStatus())) {
+            throw new PostException("帖子不存在或已删除");
+        }
+        if (!PostStatusEnum.PUBLIC.getCode().equals(post.getStatus())) {
+            throw new PostException("该帖子暂不可点赞");
+        }
 
+        boolean liked = Boolean.TRUE.equals(likeDTO.getLiked());
         try {
             String postLikeKey = "like:post:" + postId;
             String countKey = "like:count:" + postId;
 
             List<String> keyList = Arrays.asList(postLikeKey, countKey);
-            String target = Boolean.TRUE.equals(likeDTO.getLiked()) ? "1" : "0";
+            String target = liked ? "1" : "0";
             List<Object> argv = Arrays.asList(userId.toString(), target);
             stringRedisTemplate.execute(likeRedisScript, keyList, argv.toArray());
 
@@ -604,24 +614,24 @@ public class PostServiceImpl implements PostService {
                 LikeEvent likeEvent = new LikeEvent();
                 likeEvent.setPostId(postId);
                 likeEvent.setUserId(userId);
-                likeEvent.setOperateType("1".equals(target) ? 1 : 0);
+                likeEvent.setOperateType(liked ? 1 : 0);
                 likeEvent.setCreateTime(LocalDateTime.now());
 
                 rabbitTemplate.convertAndSend(RabbitLikeConfig.LIKE_EXCHANGE, RabbitLikeConfig.LIKE_ROUTING_KEY, likeEvent);
-            }catch (Exception e){
+            } catch (Exception e) {
                 log.error("发送点赞消息到 RabbitMQ 失败", e);
                 LikePost like = new LikePost();
                 like.setPostId(postId);
                 like.setUserId(userId);
-                like.setStatus(isLike ? LikeStatusEnum.LIKE.getCode() : LikeStatusEnum.CANCEL.getCode());
+                like.setStatus(liked ? LikeStatusEnum.LIKE.getCode() : LikeStatusEnum.CANCEL.getCode());
                 postMapper.insertLike(like);
             }
-        }catch (RedisConnectionFailureException | RedisSystemException e){
+        } catch (RedisConnectionFailureException | RedisSystemException e) {
             log.warn("Redis 不可用，降级直接操作数据库", e);
             LikePost like = new LikePost();
             like.setPostId(postId);
             like.setUserId(userId);
-            like.setStatus(isLike ? LikeStatusEnum.LIKE.getCode() : LikeStatusEnum.CANCEL.getCode());
+            like.setStatus(liked ? LikeStatusEnum.LIKE.getCode() : LikeStatusEnum.CANCEL.getCode());
             postMapper.insertLike(like);
         }
     }

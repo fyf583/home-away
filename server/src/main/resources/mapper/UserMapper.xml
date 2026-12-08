@@ -23,7 +23,7 @@
         </trim>
     </insert>
     <select id="getBlackList" resultType="com.fyf.vo.BlackListVO">
-        select b.id,u.userName,u.nickName,u.create_time
+        select b.id, u.username as userName, u.nickname as nickName, b.create_time as createTime
         from user_blacklist b
         inner join user u ON b.user_black = u.id
         <where>
@@ -33,7 +33,7 @@
                 and (b.create_time &lt; #{cursorValue} or (b.create_time = #{cursorValue} and b.id &lt; #{cursorValueId}))
             </if>
         </where>
-        order by b.create_time asc,b.id asc
+        order by b.create_time desc, b.id desc
         limit #{pageSize}
     </select>
     <insert id="insertblack">

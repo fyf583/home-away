@@ -120,11 +120,12 @@
         limit #{pageSize}
     </select>
     <select id="getLikes" resultType="com.fyf.dto.PostConciseDTO">
-        select p.id,p.user_id as userId,p.user_name as userName,p.title,p.content,p.category_id as categoryId,p.create_time,p.like_count as likeCount
+        select p.id,p.user_id as userId,p.user_name as userName,p.title,p.content,p.category_id as categoryId,p.create_time as createTime,p.like_count as likeCount
         from post p
         inner join like_post lp ON p.id = lp.post_id
         <where>
             p.status=2
+            and lp.status = 1
             <if test="userId!=null">
                 and lp.user_id = #{userId}
             </if>
@@ -132,7 +133,7 @@
                 and (p.create_time &lt; #{cursorValue} or(p.create_time=#{cursorValue} and p.id &lt; #{cursorId}))
             </if>
         </where>
-        order by p.create_time desc,p.id asc
+        order by p.create_time desc,p.id desc
         limit #{pageSize}
     </select>
     <select id="getIsLikeAndLikeCount" resultType="com.fyf.dto.PostConciseDTO">
